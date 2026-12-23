@@ -6,7 +6,7 @@ import type {
   Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
 } from "../types";
 
-const BASE = (import.meta.env?.VITE_API_URL ?? "").replace(/\/$/, "");
+const BASE = (import.meta.env?.VITE_API_URL ?? "https://churnce.onrender.com").replace(/\/$/, "");
 const V1 = `${BASE}/api/v1`;
 const TOKEN_KEY = "churnce.token";
 
