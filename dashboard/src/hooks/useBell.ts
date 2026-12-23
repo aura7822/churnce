@@ -12,11 +12,20 @@ export function unlockBell(): void {
 }
 
 export function ringBell(): void {
+  ringNotes([[0, 880], [0.14, 1320]]);
+}
+
+/** Distinct ascending/descending chimes for starting and stopping live capture. */
+export function ringCaptureBell(action: "start" | "stop"): void {
+  ringNotes(action === "start" ? [[0, 660], [0.13, 880], [0.26, 1175]] : [[0, 1175], [0.16, 880], [0.32, 660]]);
+}
+
+function ringNotes(notes: readonly (readonly [number, number])[]): void {
   try {
     unlockBell();
     if (!ctx) return;
     const t0 = ctx.currentTime;
-    for (const [at, hz] of [[0, 880], [0.14, 1320]] as const) {
+    for (const [at, hz] of notes) {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
       osc.type = "sine"; osc.frequency.value = hz;
       gain.gain.setValueAtTime(0.0001, t0 + at);

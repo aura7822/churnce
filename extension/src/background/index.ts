@@ -73,7 +73,7 @@ async function doSync(): Promise<void> {
   const granted: string[] = [];
   for (const o of s.origins) if (await chrome.permissions.contains({ origins: [`${o}/*`] })) granted.push(`${o}/*`);
   if (s.monitoring && granted.length && monitoringAllowed(s.consent)) {
-    await chrome.scripting.registerContentScripts([{ id: "churnce-observer", matches: granted, js: ["content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
+    await chrome.scripting.registerContentScripts([{ id: "churnce-extension", matches: granted, js: ["content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
   }
 }
 
@@ -87,7 +87,14 @@ async function readState(): Promise<Record<string, SiteState>> {
 }
 async function patchState(origin: string, p: Partial<SiteState>): Promise<void> {
   const all = await readState();
-  all[origin] = { premium: { active: false, source: null, trial_ends_at: null, seconds_left: 0 }, capture: { state: "running" }, rtt_ms: null, website_id: null, at: new Date().toISOString(), ...all[origin], ...p };
+  const previous = all[origin];
+  all[origin] = {
+    premium: p.premium ?? previous?.premium ?? { active: false, source: null, trial_ends_at: null, seconds_left: 0 },
+    capture: p.capture ?? previous?.capture ?? { state: "running" },
+    rtt_ms: p.rtt_ms !== undefined ? p.rtt_ms : previous?.rtt_ms ?? null,
+    website_id: p.website_id !== undefined ? p.website_id : previous?.website_id ?? null,
+    at: p.at ?? previous?.at ?? new Date().toISOString(),
+  };
   await chrome.storage.local.set({ [SITE_STATE]: all });
 }
 async function problem(res: Response): Promise<string> {

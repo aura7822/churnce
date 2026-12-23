@@ -1,8 +1,9 @@
 # < NEON SETUP GUIDE />
 ```
+neon login --profile DEFAULT
 npx neon@latest
-neon init -y --org-id org-lucky-darkness-43020680 --project-id cold-hall-89784657 --branch production --services postgres
-neon deploy
+neon init -y --org-id org-lucky-darkness-43020680 --project-id cold-hall-89784657 --branch production --services postgres // find these when creating  a new project in neon
+neon deploy --project-id
 ```
 
 # < backend guide />
@@ -29,8 +30,8 @@ PyJWT>=2.9,<3
 httpx>=0.27,<1
 pytest>=8.2,<9
 ```
-```
-uvicorn app.main:app --reload --port 8000
+```uvicorn app.main:app --reload --port 8000
+
 ```
 # < extension guide />
 ```

@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRipple } from "./hooks/useRipple";
 import { useAuth } from "./hooks/useAuth";
-import { useResource } from "./hooks/useLive";
+import { useLiveMessages, useResource } from "./hooks/useLive";
+import { useToast } from "./hooks/useToast";
 import { useSiteView } from "./services/siteView";
 import { AnalyserPage } from "./pages/AnalyserPage";
 import { useRoute } from "./hooks/useRoute";
 import { api } from "./services/api";
 import { NAV_BASE, Shell, type NavDef } from "./components/Shell";
 import { Button, Skeleton } from "./components/ui";
-import { IconLock, IconPipeline, IconRag, IconTimer, IconIntel } from "./components/icons";
+import { IconLock } from "./components/icons";
 import { Boot } from "./components/Boot";
+import { LoginFilm } from "./components/LoginFilm";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LogsPage } from "./pages/LogsPage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -32,6 +34,17 @@ const DEMO_ACCOUNTS: [string, string][] = [
 ];
 const SITE_ROLES: Role[] = ["data_analyst", "developer", "website_owner"];
 
+function DocsUpdateNotifier() {
+  const toast = useToast();
+  useLiveMessages((message) => {
+    if (message.type === "docs_published") {
+      const title = typeof message.title === "string" ? message.title : "Documentation";
+      toast.ok(`${title} has an approved update. Open Documentation to view it.`);
+    }
+  });
+  return null;
+}
+
 function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void }) {
   const { login, loginSite } = useAuth();
   const [tab, setTab] = useState<"account" | "website">("account");
@@ -52,23 +65,18 @@ function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void })
 
   return (
     <div className="login">
-      <div className="login-card">
-        <section className="login-hero">
+      <div className="login-card film-card">
+        <section className="login-hero film-pane" aria-label="How Churnce works">
           <div className="row" style={{ gap: 12 }}>
-            <div className="brand-mark"><IconPipeline /></div>
-            <div className="brand-name">Churnce</div>
+            
+            <div className="brand-name">Churnce®</div>
+            <div className="script-title film-kicker">Understand the friction. <em>Bring customers back.</em></div>
           </div>
-          <div className="script-title">Lifecycle Marketing Agent</div>
-          <h1>Understand the friction. <em>Bring customers back.</em></h1>
-          <ul className="feature-list">
-            <li><IconTimer /><span>Timed review gate: 30 seconds to inject, edit, extend or discard before evidence enters the knowledge base.</span></li>
-            <li><IconRag /><span>Retrieval you can inspect: every passage, score and access decision.</span></li>
-            <li><IconIntel /><span>Evidence-linked findings. Actions need approval before anything leaves the building.</span></li>
-          </ul>
+          <LoginFilm />
         </section>
         <form className="login-form" onSubmit={submit} aria-label="Sign in">
           <div>
-            <div className="eyebrow">Control room</div>
+            <div className="eyebrow">Churnce®</div>
             <h2 style={{ fontSize: 28, marginTop: 6 }}>Sign in</h2>
           </div>
           <div className="tabs" role="tablist" aria-label="Sign-in method">
@@ -154,7 +162,7 @@ function Authed() {
   })();
 
   if (!me) return null;
-  return <Shell route={route} nav={nav}><ErrorBoundary resetKey={`${route}|${view.host ?? ""}`}><div key={view.host ?? "all"} style={{ display: "contents" }}>{page}</div></ErrorBoundary></Shell>;
+  return <Shell route={route} nav={nav}><DocsUpdateNotifier /><ErrorBoundary resetKey={`${route}|${view.host ?? ""}`}><div key={view.host ?? "all"} style={{ display: "contents" }}>{page}</div></ErrorBoundary></Shell>;
 }
 
 /** `#/access?code=…` is the single-use sign-in link a site owner receives from the extension. */

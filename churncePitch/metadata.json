@@ -1,0 +1,6 @@
+{
+  "name": "Churnce Commercial Studio",
+  "description": "Broadcast commercial video player and interactive workflow demonstration for Churnce, featuring real-time friction intelligence, the ten-second review gate, Google Gemma RAG diagnosis, and the Liquidity Engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

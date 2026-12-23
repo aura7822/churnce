@@ -25,3 +25,4 @@ cpSync("manifest.json", "dist/manifest.json");
 cpSync("src/popup/popup.html", "dist/popup.html");
 cpSync("src/settings/settings.html", "dist/settings.html");
 cpSync("src/shared/ui.css", "dist/ui.css");
+cpSync("src/favicon.svg", "dist/favicon.svg");

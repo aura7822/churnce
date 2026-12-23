@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  * {
+    border-radius: 0px !important;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #F7F3EB;
+    color: #231712;
+    scroll-behavior: smooth;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile sharp click press feedback */
+.sharp-press:active {
+  transform: translate(1px, 1px);
+}
+
+/* Custom sharp range input styling in Brown & Burgundy */
+input[type='range'].sharp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #DFD5C5;
+  height: 4px;
+  outline: none;
+}
+
+input[type='range'].sharp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #7A1C2E;
+  border: 1px solid #231712;
+  cursor: pointer;
+}
+
+input[type='range'].sharp-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: #7A1C2E;
+  border: 1px solid #231712;
+  border-radius: 0px;
+  cursor: pointer;
+}

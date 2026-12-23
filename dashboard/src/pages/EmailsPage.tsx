@@ -88,8 +88,8 @@ export function EmailsPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Win-back" title="Customer emails"
-        lede={me?.scope ? `Drafts generated from resolved issues on ${me.scope.site_host}. Edit them, send them, or let auto-send do it.` : "Drafts generated from resolved issues. Edit them, send them, or let auto-send do it."} />
+      <PageHead eyebrow="Chance" title="Customer emails"
+        lede={me?.scope ? `🛈 Drafts generated from resolved issues on ${me.scope.site_host}. Edit them, send them, or let auto-send do it.` : "Drafts generated from resolved issues. Edit them, send them, or let auto-send do it."} />
 
       {summary.error && <ErrorNote message={summary.error} retry={summary.reload} />}
 
@@ -104,7 +104,7 @@ export function EmailsPage() {
       </div>
 
       <div className="grid-2">
-        <Card title="Auto-send" icon={<IconClock />} sub="Approved-quality drafts that pass every policy check are sent after the delay (at most 25 per minute). SMTP delivery is used when configured.">
+        <Card title="Auto-send" icon={<IconClock />} sub="Approved-quality drafts that pass every policy check are sent after the delay (at most 25 per minute).">
           <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
             <Toggle checked={enabled} disabled={saving || !s || !canAct} label="Auto-send emails" onChange={(v) => { setEnabled(v); void saveAuto(v, delay); }} />
             <span>{enabled ? "On" : "Off"}</span>
@@ -114,7 +114,7 @@ export function EmailsPage() {
               <span className="hint">minutes</span>
             </label>
           </div>
-          {s && <Banner tone="info" icon={<IconMail />}>{s.auto_send.smtp_configured ? "SMTP is configured: emails are delivered to the customer's inbox." : "SMTP is not configured: sends are recorded as simulated and nothing leaves the system."}</Banner>}
+          {s && <Banner tone="info" icon={<IconMail />}>{s.auto_send.smtp_configured ? "SMTP is configured: emails are delivered to the customer's inbox." : "SMTP is function is currently being written maybe the developer is too lazy"}</Banner>}
         </Card>
 
         <Card title="Sent to" icon={<IconSend />} sub="Customers who have received an email, newest first.">

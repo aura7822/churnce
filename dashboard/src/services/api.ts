@@ -3,7 +3,7 @@ import { siteView } from "./siteView";
 import type {
   LogsResponse,
   Action, AuditRow, Chunk, Collection, Config, Customer, Email, EventRow, Incident, IncidentDetail, LoginResult, Me,
-  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
+  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
 } from "../types";
 
 const BASE = (import.meta.env?.VITE_API_URL ?? "").replace(/\/$/, "");
@@ -125,6 +125,11 @@ export const api = {
   timeseries: (hours = 24) => get<Timeseries>(`/timeseries?hours=${hours}`),
   docFeedback: () => get<DocFeedbackResponse>("/docs/feedback"),
   sendDocFeedback: (rating: number, comment: string) => post<{ ok: boolean }>("/docs/feedback", { rating, comment }),
+  docContent: () => get<{ documents: DocRevision[] }>("/docs/content"),
+  docUpdates: () => get<{ updates: DocRevision[] }>("/docs/updates"),
+  editDocWithAi: (slug: DocRevision["slug"], content: string) => post<{ slug: DocRevision["slug"]; content: string; provider: string }>(`/docs/updates/${slug}/ai-edit`, { content }),
+  submitDocUpdate: (slug: DocRevision["slug"], content: string) => put<DocRevision>(`/docs/updates/${slug}`, { content }),
+  approveDocUpdate: (id: string) => post<DocRevision>(`/docs/updates/${encodeURIComponent(id)}/approve`),
   redeemSiteAccess: (code: string) => post<LoginResult>("/auth/site-access", { code }),
   planAccess: () => get<PlanAccess>("/plan/access"),
   codeProjects: () => get<{ projects: CodeProject[] }>("/analyser/projects"),

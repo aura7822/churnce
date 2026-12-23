@@ -41,7 +41,7 @@ def fresh_incident(c: Client, stage: str, since):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--api", default="http://localhost:8000")
+    ap.add_argument("--api", default="https://churnce.onrender.com")
     ap.add_argument("--email", default="admin@churnce.demo")
     ap.add_argument("--password", default="Churnce!2026")
     ap.add_argument("--sessions", type=int, default=3)

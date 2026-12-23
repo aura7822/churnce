@@ -1,5 +1,5 @@
 // src/shared/config.ts
-var DEFAULTS = { backendUrl: "http://localhost:8000", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "http://localhost:5173" };
+var DEFAULTS = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
 async function loadSettings() {
   const got = await chrome.storage.local.get("settings");
   return { ...DEFAULTS, ...got.settings };
@@ -63,6 +63,7 @@ async function render() {
   }));
   $("status").textContent = status ? `${status.message} (${new Date(status.at).toLocaleTimeString()})` : "Nothing sent yet.";
   $("queue").textContent = `${queue?.length ?? 0} event(s) waiting to send`;
+  document.body.classList.remove("loading");
 }
 $("toggle").addEventListener("click", async () => {
   const s = await loadSettings();

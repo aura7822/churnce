@@ -75,7 +75,7 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
         <div className="hero-copy">
           <span className="eyebrow">{new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</span>
           <h1 className="welcome"><span>Welcome</span>{me && <em><TypedRole text={ROLE_LABEL[me.user.role]} /></em>}</h1>
-          <p>Signed in as <b>{me?.user.name}</b>. Every figure here is read from backend state and refreshes the moment the backend announces a change.</p>
+          <p>Signed in as <b>{me?.user.name}</b>.</p>
         </div>
         <div className="hero-chips">
           <a href={me?.scope ? undefined : "#/sites"} className="hero-chip"><IconGlobe /><b>{sites.data ? sites.data.sites.length : "–"}</b><span>{me?.scope ? "your website" : "connected sites"}</span></a>

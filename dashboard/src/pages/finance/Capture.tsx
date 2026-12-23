@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CaptureSite, CaptureStatus } from "../../types";
 import { Badge, Button, Card, Empty, Led } from "../../components/ui";
 import { IconBroadcast, IconCheck, IconGlobe, IconPause, IconPlay, IconRefresh, IconStop, IconTerminal } from "../../components/icons";
@@ -41,16 +41,16 @@ export function CaptureControls({ status, busy, canControl, onAct, error }: {
   const dis = (a: string) => !canControl || !!busy || !status || (a === "start" && st === "running") || (a === "pause" && st !== "running") || (a === "stop" && st === "stopped") || (a === "restart" && st === "stopped");
   return (
     <Card className="fin-capture" title="Real-time capture" icon={<IconBroadcast />}
-      sub={canControl ? "Control whether transactions from connected websites are being captured." : "Your role can watch capture but not change it."}
+      sub={canControl ? "" : "Your role can watch capture but not change it."}
       actions={status ? <Badge tone={stateTone[st]}>{st}{status.since ? ` · since ${timeOf(status.since)}` : ""}</Badge> : null}>
       <div className="fin-ctl" role="group" aria-label="Capture controls">
         <Button variant="clay" icon={<IconPlay />} busy={busy === "start"} disabled={dis("start")} onClick={() => onAct("start")}>Start</Button>
         <Button variant="neu" icon={<IconPause />} busy={busy === "pause"} disabled={dis("pause")} onClick={() => onAct("pause")}>Pause</Button>
         <Button variant="neu" icon={<IconRefresh />} busy={busy === "restart"} disabled={dis("restart")} onClick={() => onAct("restart")}>Restart</Button>
-        <Button variant="clay-rose" icon={<IconStop />} busy={busy === "stop"} disabled={dis("stop")} onClick={() => onAct("stop")}>Stop</Button>
+        <Button variant="clay-rose" className="fin-stop-btn" icon={<IconStop />} busy={busy === "stop"} disabled={dis("stop")} onClick={() => onAct("stop")}>Stop</Button>
       </div>
       {error && <p className="fin-err" role="alert">{error}</p>}
-      <p className="hint">Paused keeps the connection and drops new transactions until you resume. Stopped also ends syncing. The extension honours this within about 30 seconds.</p>
+      <p className="hint">Click 'start' to initialize live monetary statistics</p>
     </Card>
   );
 }
@@ -62,7 +62,7 @@ function stepFor(s: CaptureSite, progress: number): number {
 }
 
 /** Visible while a sync runs: per-site stepper with animated progress bars, plus a live log terminal. */
-export function SyncPanel({ status, active }: { status: CaptureStatus; active: boolean }) {
+export function SyncPanel({ status, active, beforeLogs }: { status: CaptureStatus; active: boolean; beforeLogs?: ReactNode }) {
   const now = useServerNow(250);
   const until = status.syncing_until ? new Date(status.syncing_until).getTime() : 0;
   const progress = active && until ? Math.max(0, Math.min(1, 1 - (until - now) / SYNC_TOTAL_MS)) : 1;
@@ -86,6 +86,7 @@ export function SyncPanel({ status, active }: { status: CaptureStatus; active: b
           })}
         </ul>
       )}
+      {beforeLogs}
       <LogTerminal logs={status.logs} open />
     </Card>
   );

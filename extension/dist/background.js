@@ -1,5 +1,5 @@
 // src/shared/config.ts
-var DEFAULTS = { backendUrl: "http://localhost:8000", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "http://localhost:5173" };
+var DEFAULTS = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
 async function loadSettings() {
   const got = await chrome.storage.local.get("settings");
   return { ...DEFAULTS, ...got.settings };
@@ -112,7 +112,7 @@ async function doSync() {
   const granted = [];
   for (const o of s.origins) if (await chrome.permissions.contains({ origins: [`${o}/*`] })) granted.push(`${o}/*`);
   if (s.monitoring && granted.length && monitoringAllowed(s.consent)) {
-    await chrome.scripting.registerContentScripts([{ id: "churnce-observer", matches: granted, js: ["content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
+    await chrome.scripting.registerContentScripts([{ id: "churnce-extension", matches: granted, js: ["content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
   }
 }
 var SITE_STATE = "siteState";
@@ -121,7 +121,14 @@ async function readState() {
 }
 async function patchState(origin, p) {
   const all = await readState();
-  all[origin] = { premium: { active: false, source: null, trial_ends_at: null, seconds_left: 0 }, capture: { state: "running" }, rtt_ms: null, website_id: null, at: (/* @__PURE__ */ new Date()).toISOString(), ...all[origin], ...p };
+  const previous = all[origin];
+  all[origin] = {
+    premium: p.premium ?? previous?.premium ?? { active: false, source: null, trial_ends_at: null, seconds_left: 0 },
+    capture: p.capture ?? previous?.capture ?? { state: "running" },
+    rtt_ms: p.rtt_ms !== void 0 ? p.rtt_ms : previous?.rtt_ms ?? null,
+    website_id: p.website_id !== void 0 ? p.website_id : previous?.website_id ?? null,
+    at: p.at ?? previous?.at ?? (/* @__PURE__ */ new Date()).toISOString()
+  };
   await chrome.storage.local.set({ [SITE_STATE]: all });
 }
 async function problem(res) {

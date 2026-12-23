@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     db_startup_attempts: int = 8         # a suspended Neon compute needs a few seconds to wake
     jwt_secret: str = "dev-only-secret-change-me-before-deploying-anywhere"
     jwt_ttl_minutes: int = 720
-    cors_origins: str = "http://localhost:8080,http://localhost:5173"
+    cors_origins: str = "https://churnce.vercel.app, https://churnce.onrender.com"
     seed_demo: bool = True
 
     # Review gate and chunking

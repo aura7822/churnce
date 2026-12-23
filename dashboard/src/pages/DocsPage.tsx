@@ -1,12 +1,18 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import DOMPurify from "dompurify";
 import { api } from "../services/api";
 import { useResource } from "../hooks/useLive";
 import { useToast } from "../hooks/useToast";
+import { useAuth } from "../hooks/useAuth";
 import { Button, Card, PageHead, Segmented, Skeleton } from "../components/ui";
 import { IconDocs, IconFile, IconInfo, IconLock, IconStar, IconStarFill, IconSend } from "../components/icons";
 import { ago } from "../services/format";
+import type { DocRevision } from "../types";
 
 type Tab = "guide" | "faq" | "privacy" | "eula";
+const DOC_LABEL: Record<Tab, string> = { guide: "Documentation", faq: "FAQs", privacy: "Privacy policy", eula: "EULA" };
+const DOC_SANITIZE = { ALLOWED_TAGS: ["a", "b", "br", "code", "details", "div", "em", "h3", "i", "li", "nav", "ol", "p", "pre", "s", "small", "span", "strong", "summary", "table", "tbody", "td", "th", "thead", "tr", "u", "ul"], ALLOWED_ATTR: ["class", "href", "id", "open"], ALLOW_DATA_ATTR: false };
+const safeDocHtml = (html: string) => DOMPurify.sanitize(html, DOC_SANITIZE);
 
 const H = ({ id, children }: { id: string; children: ReactNode }) => <h3 id={id} className="doc-h">{children}</h3>;
 
@@ -17,10 +23,10 @@ function Guide() {
       <nav className="doc-toc" aria-label="On this page"><div className="label">On this page</div>{toc.map(([id, l]) => <a key={id} href={`#/docs?s=${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{l}</a>)}</nav>
       <div className="doc-body">
         <H id="start">Getting started</H>
-        <p>Churnce watches how customers move through a website, turns repeated friction into evidence, diagnoses likely causes, and drafts targeted win-back messages. A person approves every step that leaves the system.</p>
+        <p>Churnce® watches how customers move through a website, turns repeated friction into evidence, smokes out likely causes, and drafts targeted win-back messages. A person approves every step that leaves the system.</p>
         <ol>
           <li>Deploy the backend and open this dashboard. Sign in with an operator account.</li>
-          <li>Install the Churnce Observer extension, enter the backend URL and ingest key, and authorise a website.</li>
+          <li>Install the Churnce® Observer extension, enter the backend URL and ingest key, and authorise a website.</li>
           <li>In the extension settings, grant the consent permissions for that website and turn monitoring on.</li>
           <li>Watch the site appear under <b>Sites</b>, then follow events through the <b>Chunk lab</b>.</li>
         </ol>
@@ -90,8 +96,8 @@ function Faq() {
 function Legal({ kind }: { kind: "privacy" | "eula" }) {
   return kind === "privacy" ? (
     <div className="doc-body legal">
-      <p className="hint">Effective 1 November 2026. This is a working template for the operator of a Churnce deployment; have it reviewed by counsel for your jurisdiction before relying on it.</p>
-      <H id="p1">1. Who we are</H><p>The operator of this Churnce deployment (&ldquo;we&rdquo;) is the controller of data collected through the dashboard and, for monitored websites, a processor on behalf of each website owner.</p>
+      <p className="hint">Effective 1 November 2026. This is a working template for the operator of a Churnce® deployment; have it reviewed by counsel for your jurisdiction before relying on it.</p>
+      <H id="p1">1. Who we are</H><p>The operator of this Churnce® deployment (&ldquo;we&rdquo;) is the controller of data collected through the dashboard and, for monitored websites, a processor on behalf of each website owner.</p>
       <H id="p2">2. What we collect</H>
       <ul><li><b>Session data:</b> anonymous session identifier, page routes, timings, element categories and error signals.</li><li><b>Cookie signals:</b> counts and flags (presence of a session cookie, secure and HTTP-only ratios). Cookie values are never collected.</li><li><b>User data:</b> a pseudonymous customer reference supplied by the site, and consent and suppression state.</li><li><b>Dashboard accounts:</b> name, work email, role and audit entries of actions taken.</li><li><b>Feedback:</b> ratings and comments you submit on this documentation.</li></ul>
       <H id="p3">3. What we do not collect</H><p>Keystrokes, form field values, passwords, payment details, and page content. Detected personal values are redacted in the browser and again on the server.</p>
@@ -105,11 +111,11 @@ function Legal({ kind }: { kind: "privacy" | "eula" }) {
     </div>
   ) : (
     <div className="doc-body legal">
-      <p className="hint">Effective 1 November 2026. A working template for the operator of a Churnce deployment; have counsel review it before use.</p>
+      <p className="hint">Effective 1 November 2026. A working template for the operator of a Churnce® deployment; have counsel review it before use.</p>
       <H id="e1">1. Agreement</H><p>By installing the extension or using the dashboard you accept this End User Licence Agreement (&ldquo;EULA&rdquo;). If you accept for an organisation, you confirm you may bind it.</p>
-      <H id="e2">2. Licence</H><p>You receive a limited, non-exclusive, non-transferable, revocable licence to use Churnce for your organisation&rsquo;s internal business purposes, subject to this EULA.</p>
+      <H id="e2">2. Licence</H><p>You receive a limited, non-exclusive, non-transferable, revocable licence to use Churnce® for your organisation&rsquo;s internal business purposes, subject to this EULA.</p>
       <H id="e3">3. Your responsibilities</H>
-      <ul><li>Install and enable the extension only on websites you own or are authorised to monitor.</li><li>Obtain any visitor consent and give any notices the law requires, and do not use Churnce to collect sensitive personal information.</li><li>Keep credentials and ingest keys secret and assign roles on a least-privilege basis.</li><li>Review messages before they are sent. You are responsible for the content and for complying with email and marketing law.</li></ul>
+      <ul><li>Install and enable the extension only on websites you own or are authorised to monitor.</li><li>Obtain any visitor consent and give any notices the law requires, and do not use Churnce® to collect sensitive personal information.</li><li>Keep credentials and ingest keys secret and assign roles on a least-privilege basis.</li><li>Review messages before they are sent. You are responsible for the content and for complying with email and marketing law.</li></ul>
       <H id="e4">4. Restrictions</H><p>You may not reverse engineer the software except where the law allows, remove notices, circumvent consent or redaction controls, use the service to harass or deceive, or resell it without permission.</p>
       <H id="e5">5. AI-generated content</H><p>Diagnoses, recommendations and email drafts are produced by AI and may be wrong or incomplete. They are suggestions for a human to check, not professional advice.</p>
       <H id="e6">6. Data</H><p>You keep ownership of your data. You grant us the rights needed to process it to provide the service, as described in the Privacy Policy.</p>
@@ -182,14 +188,131 @@ function Feedback() {
 
 export function DocsPage() {
   const [tab, setTab] = useState<Tab>("guide");
+  const { can } = useAuth();
+  const toast = useToast();
+  const manage = can("docs:manage");
+  const documents = useResource(api.docContent, ["docs"]);
+  const updates = useResource(
+    () => manage ? api.docUpdates() : Promise.resolve({ updates: [] as DocRevision[] }),
+    ["docs"], [manage],
+  );
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProgress, setAiProgress] = useState(0);
+  const [editorHtml, setEditorHtml] = useState("");
+  const contentRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const aiProgressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const published = documents.data?.documents.find((doc) => doc.slug === tab);
+  const pending = updates.data?.updates.find((doc) => doc.slug === tab);
+
+  useEffect(() => () => { if (aiProgressTimer.current) clearInterval(aiProgressTimer.current); }, []);
+
+  function beginEdit() {
+    const current = contentRef.current?.innerHTML ?? "";
+    if (!current.trim()) return toast.err("The current document content is not available to edit yet.");
+    setEditorHtml(safeDocHtml(current));
+    setEditing(true);
+  }
+
+  async function submitUpdate() {
+    const content = safeDocHtml(editorRef.current?.innerHTML ?? editorHtml).trim();
+    if (!content) return toast.err("Documentation content cannot be empty.");
+    setBusy(true);
+    try {
+      await api.submitDocUpdate(tab, content);
+      setEditing(false);
+      updates.reload();
+      toast.ok(`${DOC_LABEL[tab]} saved as a pending update. Review and approve it to publish.`);
+    } catch (err) { toast.err((err as Error).message); } finally { setBusy(false); }
+  }
+
+  async function editWithAi() {
+    const source = safeDocHtml(editorRef.current?.innerHTML ?? editorHtml).trim();
+    if (!source) return toast.err("The document is empty; add content before using AI editing.");
+    setAiBusy(true);
+    setAiProgress(0);
+    const started = Date.now();
+    aiProgressTimer.current = setInterval(() => {
+      setAiProgress(Math.min(95, Math.floor(((Date.now() - started) / 5000) * 95)));
+    }, 100);
+    try {
+      const [result] = await Promise.all([
+        api.editDocWithAi(tab, source),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+      const safe = safeDocHtml(result.content);
+      setEditorHtml(safe);
+      if (editorRef.current) editorRef.current.innerHTML = safe;
+      setAiProgress(100);
+      toast.ok(`AI draft ready using ${result.provider}. Review it, then save for approval.`);
+      window.setTimeout(() => setAiProgress(0), 1200);
+    } catch (err) {
+      toast.err((err as Error).message);
+      setAiProgress(0);
+    } finally {
+      if (aiProgressTimer.current) clearInterval(aiProgressTimer.current);
+      aiProgressTimer.current = null;
+      setAiBusy(false);
+    }
+  }
+
+  async function approveUpdate() {
+    if (!pending) return;
+    setBusy(true);
+    try {
+      await api.approveDocUpdate(pending.id);
+      documents.reload(); updates.reload();
+      toast.ok(`${DOC_LABEL[tab]} update approved and published.`);
+    } catch (err) { toast.err((err as Error).message); updates.reload(); } finally { setBusy(false); }
+  }
+
+  const fallback = tab === "guide" ? <Guide /> : tab === "faq" ? <Faq /> : <Legal kind={tab} />;
   return (
     <div className="page docs">
-      <PageHead eyebrow="Help centre" title="Documentation" lede="How Churnce works, what the extension may access, answers to common questions, and the legal terms." />
-      <Segmented<Tab> value={tab} onChange={setTab} options={[
+      <PageHead eyebrow="Orientation" title="Documentation" lede="How Churnce works, what the extension may access, answers to common questions, and the legal terms." />
+      <Segmented<Tab> value={tab} onChange={(next) => { if (editing || aiBusy) { toast.err("Save or cancel the current edit before switching sections."); return; } setTab(next); }} options={[
         { id: "guide", label: "Documentation", icon: <IconDocs /> }, { id: "faq", label: "FAQs", icon: <IconInfo /> },
         { id: "privacy", label: "Privacy policy", icon: <IconLock /> }, { id: "eula", label: "EULA", icon: <IconFile /> },
       ]} />
-      <Card className="doc-card">{tab === "guide" ? <Guide /> : tab === "faq" ? <Faq /> : <Legal kind={tab} />}</Card>
+      {documents.error && <div className="banner" role="alert">Published documentation could not be refreshed: {documents.error}</div>}
+      <Card className="doc-card">
+        {manage && <div className="doc-admin-tools">
+          <div className="doc-admin-copy"><b>Documentation updates</b><span className="hint">Admin-only edits remain unpublished until you approve them.</span></div>
+          {editing ? <div className="doc-edit-controls">
+            <div className="row">
+              <Button variant="clay" busy={busy} disabled={aiBusy} onClick={() => void submitUpdate()}>Save update for approval</Button>
+              <Button variant="neu" busy={aiBusy} disabled={busy} onClick={() => void editWithAi()}>Edit with AI</Button>
+              <Button variant="ghost" disabled={busy || aiBusy} onClick={() => setEditing(false)}>Cancel edit</Button>
+            </div>
+            {aiBusy || aiProgress > 0 ? <div className="doc-ai-status" aria-live="polite">
+              <span>{aiBusy ? "Editing documentation with AI…" : "AI edit complete. Review the new draft before saving."}</span>
+              <div className="doc-ai-track" role="progressbar" aria-label="Editing documentation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={aiProgress}><i style={{ width: `${aiProgress}%` }} /></div>
+              <small>{aiProgress}%</small>
+            </div> : null}
+          </div> : <div className="row">
+            {published && <span className="doc-version hint">Published v{published.version} · {published.approver ? `approved by ${published.approver}` : "approved"}</span>}
+            <Button variant="neu" onClick={beginEdit}>Edit {DOC_LABEL[tab]}</Button>
+            {pending && <Button variant="clay" busy={busy} onClick={() => void approveUpdate()}>Approve &amp; publish v{pending.version}</Button>}
+          </div>}
+          {pending && !editing && <details className="doc-pending-preview">
+            <summary>Review pending update v{pending.version} by {pending.author}</summary>
+            <div className="doc-pending-html" dangerouslySetInnerHTML={{ __html: safeDocHtml(pending.content) }} />
+          </details>}
+        </div>}
+        {editing ? <div
+          ref={editorRef}
+          className="doc-editor-surface"
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label={`Edit ${DOC_LABEL[tab]}`}
+          aria-multiline="true"
+          onClick={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }}
+          dangerouslySetInnerHTML={{ __html: editorHtml }}
+        /> : published ? <div ref={contentRef} className="doc-current" dangerouslySetInnerHTML={{ __html: safeDocHtml(published.content) }} /> : <div ref={contentRef} className="doc-current">{fallback}</div>}
+      </Card>
       <Feedback />
     </div>
   );

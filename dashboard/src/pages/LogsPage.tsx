@@ -89,7 +89,7 @@ export function LogsPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Operations" title="Backend logs" lede="Everything the backend server prints, including warnings and errors, with live health indicators. Secrets are masked before storage." />
+      <PageHead eyebrow="Polling" title="Backend polls" lede="" />
       {error && <ErrorNote message={error} retry={() => poll(true)} />}
 
       {!ind ? <Skeleton rows={2} h={100} /> : (

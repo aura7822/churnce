@@ -1,5 +1,5 @@
 // src/shared/config.ts
-var DEFAULTS = { backendUrl: "http://localhost:8000", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "http://localhost:5173" };
+var DEFAULTS = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
 async function loadSettings() {
   const got = await chrome.storage.local.get("settings");
   return { ...DEFAULTS, ...got.settings };
@@ -402,15 +402,17 @@ async function renderConsent() {
       msg.textContent = "Cookie summary declined by the browser; the other permissions were saved.";
     }
     await saveSettings({ consent: { scopes: picked, acceptedAt: (/* @__PURE__ */ new Date()).toISOString(), extensionVersion: chrome.runtime.getManifest().version } });
+    locked($("auth"), false);
+    window.dispatchEvent(new CustomEvent("churnce:render"));
     await ask({ kind: "site:heartbeat" });
     await renderConsent();
   });
   $("withdraw").addEventListener("click", async () => {
     await saveSettings({ consent: null, monitoring: false });
     await chrome.permissions.remove({ permissions: ["cookies"] }).catch(() => false);
-    await ask({ kind: "site:heartbeat" });
-    await renderConsent();
     $("consentStatus").textContent = "Consent withdrawn. Monitoring is off, no further data is sent and site authorisation is locked again.";
+    locked($("auth"), true);
+    await renderConsent();
   });
 }
 
@@ -421,9 +423,20 @@ var say = (t) => {
 function flow(done) {
   const order = ["connect", "consent", "authorise", "creds", "signin", "plan"];
   const first = order.find((k) => !done[k]);
+  const cards = { connect: "conn", consent: "consent", authorise: "auth", creds: "credsCard", signin: "siteLogin", plan: "plans" };
   document.querySelectorAll("#flow li").forEach((li2) => {
     const k = li2.dataset.step;
     li2.className = done[k] ? "done" : k === first ? "now" : "";
+    li2.tabIndex = 0;
+    li2.setAttribute("role", "button");
+    li2.setAttribute("aria-label", `Go to setup step ${order.indexOf(k) + 1}`);
+    li2.onclick = () => document.getElementById(cards[k])?.scrollIntoView({ behavior: "smooth", block: "center" });
+    li2.onkeydown = (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        li2.click();
+      }
+    };
   });
 }
 async function render() {
@@ -448,32 +461,8 @@ async function render() {
   const tog = $("monitorToggle");
   tog.checked = s.monitoring;
   tog.disabled = !ready && !s.monitoring;
-  const ul = $("origins");
-  ul.replaceChildren(...(s.origins.length ? s.origins : []).map((o) => {
-    const li2 = document.createElement("li");
-    const t = document.createElement("span");
-    t.className = "grow";
-    t.textContent = `${o}${ids[o] ? `  \xB7  ${ids[o].name || ""}` : ""}`;
-    const st = states[o];
-    const pills = [
-      ids[o]?.website_id && Object.assign(document.createElement("span"), { className: "chip", textContent: ids[o].website_id }),
-      st && Object.assign(document.createElement("span"), { className: `pill ${st.premium.active ? "ok" : ""}`, textContent: st.premium.active ? "premium" : "free" }),
-      st && Object.assign(document.createElement("span"), { className: `pill ${st.capture.state === "running" ? "ok" : "warn"}`, textContent: `capture ${st.capture.state}` })
-    ].filter(Boolean);
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "secondary";
-    b.textContent = "Revoke";
-    b.addEventListener("click", async () => {
-      await ask({ kind: "revoke", origin: o });
-      say(`Revoked ${o}.`);
-      await render();
-    });
-    li2.append(t, ...pills, b);
-    return li2;
-  }));
-  if (!s.origins.length) ul.replaceChildren(Object.assign(document.createElement("li"), { textContent: "No authorised websites yet." }));
   await renderIdentity();
+  document.body.classList.remove("loading");
   flow({ connect: !!s.ingestKey, consent: consented, authorise: s.origins.length > 0, creds: Object.values(ids).some((i) => i.website_id), signin: signed, plan: Object.values(states).some((x) => x.premium.active) });
 }
 $("conn").addEventListener("submit", async (e) => {
@@ -503,7 +492,8 @@ $("auth").addEventListener("submit", async (e) => {
   await render();
 });
 chrome.storage.onChanged.addListener((c) => {
-  if (c.siteState || c.status || c.siteIds) void render();
+  if (c.siteState || c.status || c.siteIds || c.settings) void render();
 });
+window.addEventListener("churnce:render", () => void render());
 void initIdentity(() => void render()).then(render);
 //# sourceMappingURL=settings.js.map

@@ -6,7 +6,7 @@ import { loadingBus } from "../services/loading";
 
 /** Which WebSocket message types should refresh which data. The dashboard re-reads backend state
  *  when the backend says something changed; it never guesses pipeline progress on its own. */
-export type Topic = "events" | "chunks" | "metrics" | "incidents" | "retrievals" | "actions" | "emails" | "resolutions" | "outcomes" | "config" | "sites" | "finance";
+export type Topic = "events" | "chunks" | "metrics" | "incidents" | "retrievals" | "actions" | "emails" | "resolutions" | "outcomes" | "config" | "sites" | "finance" | "docs";
 const TOPICS: Record<string, Topic[]> = {
   event_ingested: ["metrics"],
   chunk_created: ["chunks", "metrics"],
@@ -20,6 +20,8 @@ const TOPICS: Record<string, Topic[]> = {
   config_updated: ["config", "metrics"],
   site_activity: ["sites"],
   finance_update: ["finance", "sites"],
+  docs_update_pending: ["docs"],
+  docs_published: ["docs"],
 };
 
 export function useConnection(): ConnState {

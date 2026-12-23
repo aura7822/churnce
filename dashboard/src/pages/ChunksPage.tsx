@@ -317,8 +317,10 @@ export function ChunksPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Review gate and retrieval" title="Chunk lab & RAG"
-        lede="Chunks wait here, highest priority first. When the 30-second timer ends the backend feeds them into the RAG window below, even if this tab is closed." />
+      <PageHead eyebrow="" title="Chunks lab & RAG Engine"
+        lede="🛈 NOTE: Chunks obey the FCFS Algorithm, unless interrupted"
+        />
+
       <Segmented<Filter> value={filter} onChange={setFilter} options={[
         { id: "pending", label: "Pending review", count: pend.length },
         { id: "all", label: "All chunks" }, { id: "indexed", label: "Indexed" }, { id: "closed", label: "Discarded / rejected" },

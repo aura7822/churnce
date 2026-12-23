@@ -4,6 +4,7 @@ Site feeds are an in-memory ring per (tenant, host): diagnostic and bounded, lik
 durable (events, sessions, sites, consent, feedback) lives in the database."""
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 import threading
@@ -20,13 +21,14 @@ from .audit import audit
 from .config import get_settings
 from .database import get_db, notify
 from .logbuf import redact
-from .models import Chunk, ConnectedSite, DocFeedback, Event, Incident, MonitoringConfig, Organization, SessionRec, SiteIdentity, User
+from .models import Chunk, ConnectedSite, DocFeedback, DocRevision, Event, Incident, MonitoringConfig, Organization, SessionRec, SiteIdentity, User
 from .scope import session_ids
 from .security import ROLES, Principal, client_ip, create_token, forbid_scoped, hash_password, ingest_config, limiter, normalise_role, require, require_unscoped
 from .utils import iso, sha256, utcnow
 
 router = APIRouter()
 settings = get_settings()
+log = logging.getLogger("churnce.workspace")
 CONSENT_SCOPES = ("session", "cookies", "user_data", "finance")
 ONLINE_SECONDS = 90
 FEED_CAPACITY = 500
@@ -386,6 +388,125 @@ def timeseries(hours: int = Query(24, ge=6, le=72), p: Principal = Depends(requi
         "journey_stages": sorted(({"label": k, "value": v} for k, v in stages), key=lambda d: -d["value"]),
         "server_time": iso(now),
     }
+
+
+# ───────────────────────── documentation feedback ─────────────────────────
+DOC_TITLES = {"guide": "Documentation", "faq": "FAQs", "privacy": "Privacy policy", "eula": "EULA"}
+
+
+def _doc_revision(row: DocRevision) -> dict[str, Any]:
+    return {
+        "id": row.id, "slug": row.slug, "title": DOC_TITLES[row.slug], "content": row.content,
+        "version": row.version, "status": row.status, "author": row.author_name,
+        "approver": row.approver_name, "created_at": iso(row.created_at),
+        "published_at": iso(row.published_at) if row.published_at else None,
+    }
+
+
+class DocUpdateIn(BaseModel):
+    content: str = Field(min_length=1, max_length=100_000)
+
+
+@router.post("/docs/updates/{slug}/ai-edit")
+def ai_edit_doc(slug: str, body: DocUpdateIn, p: Principal = Depends(require_unscoped("docs:manage")), db: Session = Depends(get_db)):
+    if slug not in DOC_TITLES:
+        raise HTTPException(404, "Documentation section not found")
+    if not body.content.strip():
+        raise HTTPException(422, "Documentation content cannot be empty")
+    limiter.check(f"docs-ai:{p.id}", 10)
+    from .llm.service import edit_documentation
+
+    try:
+        content, provider = edit_documentation(DOC_TITLES[slug], body.content)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - AI provider and output parsing are external failure paths
+        log.warning("documentation AI edit failed for %s (%s)", slug, type(exc).__name__)
+        raise HTTPException(502, "AI editing failed. Your current document has not been changed.") from exc
+    audit(db, p.org_id, p.actor, "docs_ai_draft_generated", "documentation", slug,
+          None, "draft", {"provider": provider})
+    db.commit()
+    return {"slug": slug, "content": content, "provider": provider}
+
+
+@router.get("/docs/content")
+def published_docs(p: Principal = Depends(require("read")), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(DocRevision).where(DocRevision.org_id == p.org_id, DocRevision.status == "published")
+        .order_by(DocRevision.version.desc())
+    ).all()
+    latest: dict[str, DocRevision] = {}
+    for row in rows:
+        latest.setdefault(row.slug, row)
+    return {"documents": [_doc_revision(row) for row in latest.values()], "server_time": iso(utcnow())}
+
+
+@router.get("/docs/updates")
+def pending_doc_updates(p: Principal = Depends(require_unscoped("docs:manage")), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(DocRevision).where(DocRevision.org_id == p.org_id, DocRevision.status == "pending")
+        .order_by(DocRevision.version.desc())
+    ).all()
+    latest: dict[str, DocRevision] = {}
+    for row in rows:
+        latest.setdefault(row.slug, row)
+    return {"updates": [_doc_revision(row) for row in latest.values()], "server_time": iso(utcnow())}
+
+
+@router.put("/docs/updates/{slug}", status_code=201)
+def submit_doc_update(slug: str, body: DocUpdateIn, p: Principal = Depends(require_unscoped("docs:manage")), db: Session = Depends(get_db)):
+    if slug not in DOC_TITLES:
+        raise HTTPException(404, "Documentation section not found")
+    if not body.content.strip():
+        raise HTTPException(422, "Documentation content cannot be empty")
+    pending = db.scalars(select(DocRevision).where(
+        DocRevision.org_id == p.org_id, DocRevision.slug == slug, DocRevision.status == "pending",
+    )).all()
+    for row in pending:
+        row.status = "superseded"
+    latest_version = db.scalar(select(func.max(DocRevision.version)).where(
+        DocRevision.org_id == p.org_id, DocRevision.slug == slug,
+    )) or 0
+    revision = DocRevision(
+        org_id=p.org_id, slug=slug, version=latest_version + 1, content=body.content,
+        status="pending", author_id=p.id, author_name=p.name,
+    )
+    db.add(revision)
+    db.flush()
+    audit(db, p.org_id, p.actor, "docs_update_submitted", "documentation", revision.id,
+          None, "pending", {"slug": slug, "version": revision.version})
+    notify(db, p.org_id, {"type": "docs_update_pending", "recipient_roles": ["administrator"], "slug": slug})
+    db.commit()
+    return _doc_revision(revision)
+
+
+@router.post("/docs/updates/{revision_id}/approve")
+def approve_doc_update(revision_id: str, p: Principal = Depends(require_unscoped("docs:manage")), db: Session = Depends(get_db)):
+    revision = db.scalar(select(DocRevision).where(DocRevision.id == revision_id, DocRevision.org_id == p.org_id))
+    if not revision or revision.status != "pending":
+        raise HTTPException(404, "Pending documentation update not found")
+    latest_pending = db.scalar(select(DocRevision).where(
+        DocRevision.org_id == p.org_id, DocRevision.slug == revision.slug, DocRevision.status == "pending",
+    ).order_by(DocRevision.version.desc()))
+    if latest_pending is None or latest_pending.id != revision.id:
+        raise HTTPException(409, "A newer update is awaiting approval")
+    published = db.scalars(select(DocRevision).where(
+        DocRevision.org_id == p.org_id, DocRevision.slug == revision.slug, DocRevision.status == "published",
+    )).all()
+    for row in published:
+        row.status = "superseded"
+    revision.status = "published"
+    revision.approver_id = p.id
+    revision.approver_name = p.name
+    revision.published_at = utcnow()
+    audit(db, p.org_id, p.actor, "docs_update_published", "documentation", revision.id,
+          "pending", "published", {"slug": revision.slug, "version": revision.version})
+    notify(db, p.org_id, {
+        "type": "docs_published", "slug": revision.slug, "title": DOC_TITLES[revision.slug],
+        "version": revision.version, "recipient_roles": ["data_analyst", "developer", "website_owner"],
+    })
+    db.commit()
+    return _doc_revision(revision)
 
 
 # ───────────────────────── documentation feedback ─────────────────────────

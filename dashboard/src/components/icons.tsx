@@ -81,3 +81,6 @@ export {
   PiSparkle as IconSparkle,
 } from "react-icons/pi";
 export { PiStop as IconStop, PiArrowsLeftRight as IconSwap, PiRobot as IconRobot, PiScales as IconScales, PiPaperPlaneTilt as IconPlane, PiCaretDown as IconCaretDown } from "react-icons/pi";
+
+export { PiSpeakerHigh as IconSoundOn, PiSpeakerSlash as IconSoundOff } from "react-icons/pi";
+export { PiPalette as IconPalette } from "react-icons/pi";

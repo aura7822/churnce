@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce Observer settings</title><link rel="stylesheet" href="ui.css"></head>
-<body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce® settings</title><link rel="stylesheet" href="ui.css"></head>
+<body class="loading">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <symbol id="i-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
@@ -17,9 +17,10 @@
     <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></symbol>
   </defs>
 </svg>
+<div class="load-bar" aria-hidden="true"><i></i></div>
 <main class="shell">
   <div class="topbar">
-    <div class="brand"><span class="logo"><svg><use href="#i-logo"/></svg></span><div><h1>Churnce Observer</h1><p class="note">Consent-based, real-time website signals</p></div></div>
+    <div class="brand"><span class="logo"><img src="favicon.svg" alt="" /></span><div><h1>Churnce®</h1><p class="note">Consent-based, real-time website signals</p></div></div>
     <ol class="flow" id="flow" aria-label="Setup progress">
       <li data-step="connect">1 · Connect</li><li data-step="consent">2 · Owner consent</li><li data-step="authorise">3 · Authorise site</li><li data-step="creds">4 · Credentials</li><li data-step="signin">5 · Sign in</li><li data-step="plan">6 · Plan</li>
     </ol>
@@ -104,10 +105,6 @@
       <p class="note">The trial lasts 72 hours per website ID and can be used once. Premium features stay on for that website until the timer ends. Billing is not connected yet, so nothing is charged.</p>
     </section>
 
-    <section class="card s12" aria-label="Authorised websites">
-      <div class="head"><span class="ico"><svg><use href="#i-globe"/></svg></span><h2>Authorised websites</h2></div>
-      <ul id="origins" class="origins"></ul>
-    </section>
   </div>
   <p id="msg" role="status" class="note"></p>
 </main><script type="module" src="settings.js"></script></body></html>

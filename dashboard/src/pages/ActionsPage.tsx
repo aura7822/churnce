@@ -99,7 +99,7 @@ export function ActionsPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Next best action" title="Action center" lede="Nothing external happens without a human decision. Every card shows its score and the policy checks it passed or failed." />
+      <PageHead eyebrow="" title="Action center" lede="" />
       <Segmented<Tab> value={tab} onChange={setTab} options={[
         { id: "actions", label: "Actions", count: waiting.length, icon: <IconActions /> },
         { id: "emails", label: "Email drafts", count: drafts.filter((d) => d.status === "draft").length, icon: <IconMail /> },

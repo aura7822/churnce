@@ -431,6 +431,24 @@ class DocFeedback(Base):
     comment: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = _ts()
 
+class DocRevision(Base):
+    __tablename__ = "doc_revisions"
+    __table_args__ = (
+        UniqueConstraint("org_id", "slug", "version"),
+        Index("ix_doc_revision_org_slug_status", "org_id", "slug", "status"),
+    )
+    id: Mapped[str] = _id("docr")
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    slug: Mapped[str] = mapped_column(String(32))
+    version: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    author_name: Mapped[str] = mapped_column(String(120))
+    approver_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approver_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = _ts()
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 # ── Premium plan, financial transactions and website identity ──────────────────
 class OrgPlan(Base):

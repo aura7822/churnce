@@ -1,6 +1,6 @@
 import { loadSettings, saveSettings } from "../shared/config";
 import { monitoringAllowed, REQUIRED_SCOPES, SCOPE_COPY, type Scope } from "../shared/consent";
-import { $, ask } from "./ui";
+import { $, ask, locked } from "./ui";
 
 /** Step 2: explicit, scoped owner consent. It comes BEFORE site authorisation, which stays locked until it is granted. */
 const SCOPES: Scope[] = ["session", "user_data", "finance", "cookies"];
@@ -43,14 +43,16 @@ export async function renderConsent(): Promise<void> {
       msg.textContent = "Cookie summary declined by the browser; the other permissions were saved.";
     }
     await saveSettings({ consent: { scopes: picked, acceptedAt: new Date().toISOString(), extensionVersion: chrome.runtime.getManifest().version } });
+    locked($("auth"), false);
+    window.dispatchEvent(new CustomEvent("churnce:render"));
     await ask({ kind: "site:heartbeat" });
     await renderConsent();
   });
   $("withdraw").addEventListener("click", async () => {
     await saveSettings({ consent: null, monitoring: false });
     await chrome.permissions.remove({ permissions: ["cookies"] }).catch(() => false);
-    await ask({ kind: "site:heartbeat" });
-    await renderConsent();
     $("consentStatus").textContent = "Consent withdrawn. Monitoring is off, no further data is sent and site authorisation is locked again.";
+    locked($("auth"), true);
+    await renderConsent();
   });
 }

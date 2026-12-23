@@ -51,3 +51,49 @@ def test_doc_feedback_roundtrip(client, api):
     assert client.post(f"{V1}/docs/feedback", json={"rating": 4, "comment": "Clear"}, headers=h).status_code == 201
     out = client.get(f"{V1}/docs/feedback", headers=h).json()
     assert out["count"] >= 1 and out["distribution"]["4"] >= 1
+
+
+def test_docs_update_requires_admin_and_publishes_to_active_roles(client, api):
+    slug = "faq"
+    content = '<div class="doc-body"><h3>Updated FAQ</h3><p>Published answer.</p></div>'
+    analyst = api.as_("data_analyst")
+    admin = api.as_("administrator")
+    assert client.put(f"{V1}/docs/updates/{slug}", headers=analyst, json={"content": content}).status_code == 403
+    assert client.get(f"{V1}/docs/updates", headers=analyst).status_code == 403
+
+    initial = client.get(f"{V1}/docs/content", headers=analyst).json()["documents"]
+    assert not any(row["slug"] == slug for row in initial)
+    submitted = client.put(f"{V1}/docs/updates/{slug}", headers=admin, json={"content": content})
+    assert submitted.status_code == 201, submitted.text
+    revision = submitted.json()
+    assert revision["status"] == "pending" and revision["version"] == 1
+    assert not any(row["slug"] == slug for row in client.get(f"{V1}/docs/content", headers=analyst).json()["documents"])
+
+    token = api.as_("website_owner")["Authorization"].split()[1]
+    with client.websocket_connect(f"{V1}/stream") as ws:
+        ws.send_json({"type": "auth", "token": token})
+        assert ws.receive_json()["type"] == "hello"
+        approved = client.post(f"{V1}/docs/updates/{revision['id']}/approve", headers=admin)
+        assert approved.status_code == 200, approved.text
+        notice = ws.receive_json()
+        assert notice["type"] == "docs_published" and notice["slug"] == slug
+        assert "content" not in notice
+
+    published = client.get(f"{V1}/docs/content", headers=analyst).json()["documents"]
+    doc = next(row for row in published if row["slug"] == slug)
+    assert doc["content"] == content and doc["status"] == "published" and doc["approver"] == "Ada Admin"
+    assert client.get(f"{V1}/docs/updates", headers=admin).json()["updates"] == []
+
+
+def test_ai_doc_edit_is_admin_only_and_returns_unpublished_draft(client, api, monkeypatch):
+    from app.llm import service
+
+    monkeypatch.setattr(service, "hosted_enabled", lambda: True)
+    monkeypatch.setattr(service, "_generate", lambda _system, _prompt: ('{"content":"<p>AI-edited copy</p>"}', "test model"))
+    url = f"{V1}/docs/updates/guide/ai-edit"
+    body = {"content": "<p>Current copy</p>"}
+    assert client.post(url, headers=api.as_("website_owner"), json=body).status_code == 403
+    result = client.post(url, headers=api.as_("administrator"), json=body)
+    assert result.status_code == 200 and result.json()["content"] == "<p>AI-edited copy</p>"
+    assert result.json()["provider"] == "test model"
+    assert not any(row["slug"] == "guide" for row in client.get(f"{V1}/docs/content", headers=api.as_("data_analyst")).json()["documents"])

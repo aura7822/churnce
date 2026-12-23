@@ -3,6 +3,7 @@ import { api } from "../services/api";
 import { useResource, useServerNow } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
+import { ringCaptureBell, unlockBell } from "../hooks/useBell";
 import type { FinanceSummary, FinTxn, PlanAccess } from "../types";
 import { Badge, Banner, Button, Card, Empty, ErrorNote, Meter, Modal, PageHead, Segmented, Skeleton, Stat } from "../components/ui";
 import { ChartCard, HBar, TimeChart } from "../components/charts";
@@ -72,17 +73,10 @@ function Ledger({ site, cur }: { site: string | null; cur: string }) {
 }
 
 function Cashflow({ site, setSite, isAdmin }: { site: string | null; setSite: (s: string | null) => void; isAdmin: boolean }) {
-  const toast = useToast();
   const [days, setDays] = useState<"7" | "30" | "90">("30");
   const [edit, setEdit] = useState(false);
-  const [busy, setBusy] = useState(false);
   const r = useResource(() => api.financeSummary(Number(days), site), ["finance"], [days, site]);
   const s = r.data;
-
-  async function sample() {
-    setBusy(true);
-    try { const x = await api.financeSimulate(); toast.ok(`Loaded ${num(x.transactions)} sample transactions (flagged as samples).`); r.reload(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); }
-  }
 
   const fc = s?.forecast;
   const chart = useMemo(() => {
@@ -121,7 +115,7 @@ function Cashflow({ site, setSite, isAdmin }: { site: string | null; setSite: (s
           {s.simulated && <Banner tone="info">This view includes flagged sample transactions. They are never produced by real sites.</Banner>}
           {s.captured === 0 && (
             <Card><Empty icon={<IconCoins />} title="No financial events captured yet">
-              Turn on the finance permission in the extension and emit transaction events from the site (see Documentation).{isAdmin && <> Or explore with sample data: <Button variant="ghost" className="btn-sm" busy={busy} onClick={sample}>Load sample data</Button></>}
+              Turn on the finance permission in the extension and emit transaction events from the site (see Documentation).
             </Empty></Card>
           )}
 
@@ -191,11 +185,81 @@ function Cashflow({ site, setSite, isAdmin }: { site: string | null; setSite: (s
 
 
 
-type Tab = "weekly" | "cashflow" | "positions" | "forecast" | "stress" | "working" | "pooling" | "compliance";
+type Tab = "weekly" | "cashflow" | "positions" | "forecast" | "stress" | "working" | "pooling" | "compliance" | "competitive";
 const TABS: { id: Tab; label: string }[] = [
   { id: "weekly", label: "Weekly report" }, { id: "cashflow", label: "Cashflow" }, { id: "positions", label: "Cash positions" }, { id: "forecast", label: "Forecast" }, { id: "stress", label: "Stress tests" },
-  { id: "working", label: "Working capital" }, { id: "pooling", label: "Pooling & sweeps" }, { id: "compliance", label: "Compliance" },
+  { id: "working", label: "Working capital" }, { id: "pooling", label: "Pooling & sweeps" }, { id: "compliance", label: "Compliance" }, { id: "competitive", label: "Competitive intelligence" },
 ];
+
+function adjustmentForFailure(reason: string): string {
+  const key = reason.toLowerCase().replace(/[_-]+/g, " ");
+  if (/insufficient|funds|balance/.test(key)) return "Offer an alternative payment method and review retry timing; avoid repeated retries that cannot change the available balance.";
+  if (/timeout|network|unavailable|gateway/.test(key)) return "Check provider uptime and response latency, then test a fallback route and idempotent retry handling.";
+  if (/auth|3ds|verification|challenge/.test(key)) return "Review authentication handoff and challenge completion on mobile; reduce avoidable steps without weakening required security.";
+  if (/expired|invalid|card/.test(key)) return "Check payment-detail validation and card-update flows; verify the processor's decline code before changing routing.";
+  if (/declin|issuer|do not honor/.test(key)) return "Segment issuer declines by method and provider, then test a targeted retry or alternative method against a control group.";
+  return "Break this reason down by provider, payment method, and retryability; verify the underlying processor code before changing checkout or routing.";
+}
+
+function CompetitiveIntelligence({ site }: { site: string | null }) {
+  const report = useResource(() => api.financeSummary(30, site), ["finance"], [site]);
+  const s = report.data;
+  const successRate = s?.kpis.success_rate;
+  const successDelta = s?.deltas.success_rate_pts;
+  const grossDelta = s?.deltas.gross_revenue;
+  const attempts = (method: FinanceSummary["methods"][number]) => method.succeeded + method.failed;
+  const weakestMethod = s?.methods
+    .filter((method) => attempts(method) >= 5 && method.success_rate !== null)
+    .sort((a, b) => (a.success_rate ?? 100) - (b.success_rate ?? 100))[0];
+  const methodGap = weakestMethod && successRate !== null && successRate !== undefined
+    ? successRate - (weakestMethod.success_rate ?? successRate)
+    : 0;
+  const projectionDays = successRate !== null && successRate !== undefined && successRate < 95 && successDelta !== null && successDelta !== undefined && successDelta > 0 && s
+    ? Math.ceil(((95 - successRate) / successDelta) * s.days)
+    : null;
+  return <Card title="Competitive intelligence" icon={<IconTrendUp />} sub="Payment performance, internal bottlenecks, and an evidence-limited outlook.">
+    {report.error && <ErrorNote message={report.error} retry={report.reload} />}
+    {!s ? <Skeleton rows={4} h={50} /> : <div className="ci-content">
+      <Banner tone="info">No verified industry or competitor cohort is connected. This report uses only this account’s captured payments; connected sites are internal comparisons, not competitor data. Add a sourced, like-for-like benchmark before treating any result as a market ranking.</Banner>
+      {s.simulated && <Banner tone="warn">Sample transactions are included. Treat these results as illustrative, not observed business performance.</Banner>}
+
+      <section className="ci-section">
+        <h3>Performance summary · {s.days} days</h3>
+        <p>
+          {s.kpis.payments_succeeded + s.kpis.payments_failed} completed payment attempts produced a success rate of <b>{pc(successRate)}</b>.
+          {successDelta == null ? " There is not enough prior-period data for a trend." : ` That is ${Math.abs(successDelta)} percentage points ${successDelta > 0 ? "higher" : successDelta < 0 ? "lower" : "unchanged"} versus the previous ${s.days}-day period.`}
+          {grossDelta == null ? " Revenue trend is unavailable." : ` Gross revenue is ${Math.abs(grossDelta)}% ${grossDelta > 0 ? "up" : grossDelta < 0 ? "down" : "unchanged"} versus the previous period.`}
+        </p>
+        <div className="ci-metrics">
+          <div className="ci-metric"><span>Payment success</span><b>{pc(successRate)}</b><small>{num(s.kpis.payments_succeeded)} succeeded</small></div>
+          <div className="ci-metric"><span>Failed payments</span><b>{num(s.kpis.payments_failed)}</b><small>{s.currency} {num(s.kpis.failed_value)} at risk</small></div>
+          <div className="ci-metric"><span>Chargeback rate</span><b>{pc(s.kpis.chargeback_rate)}</b><small>{num(s.kpis.chargebacks)} chargebacks</small></div>
+        </div>
+      </section>
+
+      <section className="ci-section">
+        <h3>Observed bottlenecks</h3>
+        {s.failure_reasons.length ? <ul className="ci-list">{s.failure_reasons.slice(0, 5).map((x) => <li key={x.reason}>
+          <div><b>{titleCase(x.reason)}</b><small>{num(x.count)} failures{x.share === null ? "" : ` · ${pc(x.share)} of recorded failures`} · {s.currency} {num(x.value)}</small></div>
+          <p>{adjustmentForFailure(x.reason)}</p>
+        </li>)}</ul> : <p>No payment failures were recorded in this period, so there is no failure-reason bottleneck to diagnose.</p>}
+        {weakestMethod && methodGap >= 3 && <Banner tone="warn">{titleCase(weakestMethod.method)} is {methodGap.toFixed(1)} points below the overall success rate across {attempts(weakestMethod)} attempts. Verify provider/issuer codes and test one routing or checkout change at a time.</Banner>}
+        {s.sites.length > 1 && <div className="ci-internal-sites"><b>Internal site comparison</b><small>Same-account sites, same reporting window; this is not an external peer benchmark.</small>
+          {s.sites.slice().sort((a, b) => (a.success_rate ?? 101) - (b.success_rate ?? 101)).map((row) => <div key={row.host}><span>{row.host}</span><b>{pc(row.success_rate)}</b><small>{num(row.failed)} failed · {s.currency} {num(row.failed_value)} at risk</small></div>)}
+        </div>}
+      </section>
+
+      <section className="ci-outlook">
+        <div><h3>Outlook: time to outperform competitors</h3><p>{successRate !== null && successRate !== undefined && successRate >= 95
+          ? "The illustrative 95% payment-success goal is already reached. Competitor outperformance still cannot be verified without a peer baseline."
+          : projectionDays !== null
+            ? `At the same rate of improvement as the last ${s.days}-day period, reaching an illustrative 95% payment-success goal would take about ${projectionDays} days. This straight-line estimate is not a forecast of competitor performance.`
+            : "Not estimable yet: the data has no verified competitor target and no positive recent success-rate trend to extrapolate. Connect a sourced peer cohort and collect several comparable periods for a meaningful timeline."}</p></div>
+        <Badge tone={projectionDays !== null ? "blue" : "amber"}>{projectionDays !== null ? `~${projectionDays} days to internal goal` : "Competitor timeline unavailable"}</Badge>
+      </section>
+    </div>}
+  </Card>;
+}
 
 function Trial({ access }: { access: PlanAccess | null }) {
   const now = useServerNow(1000);
@@ -225,13 +289,12 @@ export function FinancePage() {
     setBusy(true);
     try { await api.setPlan("premium"); toast.ok("Premium activated."); access.reload(); suite.reload(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); }
   }
-  async function sample() {
-    setBusy(true);
-    try { const x = await api.financeSimulate(); toast.ok(`Loaded ${num(x.transactions)} sample transactions (flagged as samples).`); suite.reload(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); }
-  }
   async function act(a: "start" | "pause" | "restart" | "stop") {
+    if (a === "start" || a === "restart" || a === "stop") unlockBell();
     try {
       await cap.act(a);
+      if (a === "start" || a === "restart") ringCaptureBell("start");
+      if (a === "stop") ringCaptureBell("stop");
       toast.ok({ start: "Capture started: syncing website data.", pause: "Capture paused.", restart: "Capture restarted: re-syncing.", stop: "Capture stopped." }[a]);
       if (a === "start" || a === "restart") window.setTimeout(suite.reload, 7000);
     } catch (e) { toast.err((e as Error).message); }
@@ -245,24 +308,23 @@ export function FinancePage() {
   if (premiumRequired) return <Upsell isAdmin={isAdmin} scoped={scoped} access={access.data} onActivate={activate} onSubscribe={subscribe} busy={busy} />;
   const st = cap.status;
   const showSync = !!st && (cap.syncing || st.state === "running");
+  const centsPanel = <>
+    <div className="fin-cents-launcher"><CentsChip open={centsOpen} onToggle={() => setCentsOpen((o) => !o)} /></div>
+    <Analyst ready={!!s && (s.transactions ?? 0) > 0} open={centsOpen} onClose={() => setCentsOpen(false)} />
+  </>;
 
   return (
     <div className="page fin-page">
-      <PageHead eyebrow="Pro · financial liquidity" title="Finance and liquidity"
-        lede="Real-time cash positions, forecasts, stress tests, working capital, pooling and compliance, built from content captured on your connected websites. All amounts are in KES."
-        actions={<div className="fin-actions">
-          <CentsChip open={centsOpen} onToggle={() => setCentsOpen((o) => !o)} />
-          <div className="row" style={{ flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
-          <Trial access={access.data} />
-          {!scoped && s && s.banks.length > 0 && null}
-          {isAdmin && !scoped ? <Button variant="ghost" className="btn-sm" busy={busy} onClick={sample}>Load sample data</Button> : canControl && <Button variant="ghost" className="btn-sm" busy={busy} onClick={sample}>Load sample data</Button>}
-          </div>
-        </div>} />
-      <Analyst ready={!!s && (s.transactions ?? 0) > 0} open={centsOpen} onClose={() => setCentsOpen(false)} />
+      <PageHead eyebrow="" title="Finance liquidity Engine"
+        lede="＄₱€￥₣"
+        actions={<Trial access={access.data} />} />
       <PingBar status={st} />
       <div className="fin-top">
         <CaptureControls status={st} busy={cap.busy} canControl={canControl} error={cap.error} onAct={(a) => void act(a)} />
-        {showSync && st ? <SyncPanel status={st} active={cap.syncing} /> : st ? <Card title="Capture logs" icon={<IconTerminal />}><LogTerminal logs={st.logs} open /></Card> : null}
+        {st ? showSync ? <SyncPanel status={st} active={cap.syncing} beforeLogs={centsPanel} /> : <Card title="Capture logs" icon={<IconTerminal />}>
+          {centsPanel}
+          <LogTerminal logs={st.logs} open />
+        </Card> : null}
       </div>
       {suite.error && !s && <ErrorNote message={suite.error} retry={suite.reload} />}
       {s?.simulated && <Banner tone="info">This view includes flagged sample transactions. They are never produced by real sites.</Banner>}
@@ -273,7 +335,7 @@ export function FinancePage() {
           </div>
           {tab === "weekly" ? <Weekly /> : tab === "cashflow" ? <Cashflow site={site} setSite={setSite} isAdmin={isAdmin} /> : !s ? <Skeleton rows={4} h={90} /> : (
             tab === "positions" ? <Positions s={s} /> : tab === "forecast" ? <Forecast s={s} /> : tab === "stress" ? <Stress s={s} /> : tab === "working" ? <Working s={s} /> :
-            tab === "pooling" ? <Pooling s={s} canControl={canControl} scoped={scoped} reload={suite.reload} /> : <Compliance s={s} />
+              tab === "pooling" ? <Pooling s={s} canControl={canControl} scoped={scoped} reload={suite.reload} /> : tab === "compliance" ? <Compliance s={s} /> : <CompetitiveIntelligence site={site} />
           )}
         </div>
       </div>

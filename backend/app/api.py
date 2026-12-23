@@ -880,6 +880,10 @@ async def stream(ws: WebSocket):
                 continue
             if writer in done:
                 msg = writer.result()
+                recipient_roles = msg.get("recipient_roles") if isinstance(msg, dict) else None
+                if isinstance(recipient_roles, list) and principal.role not in recipient_roles:
+                    writer = asyncio.create_task(queue.get())  # role-targeted notification for another audience
+                    continue
                 sites = msg.get("sites") if isinstance(msg, dict) else None
                 if principal.scoped and isinstance(sites, list) and principal.site_host not in sites:
                     writer = asyncio.create_task(queue.get())  # another website's activity: not for this session

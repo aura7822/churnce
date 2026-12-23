@@ -328,6 +328,10 @@ export interface DocFeedbackResponse {
   average: number; count: number; distribution: Record<string, number>;
   entries: { id: string; author: string; rating: number; comment: string; created_at: string; mine: boolean }[];
 }
+export interface DocRevision {
+  id: string; slug: "guide" | "faq" | "privacy" | "eula"; title: string; content: string; version: number;
+  status: "pending" | "published" | "superseded"; author: string; approver: string | null; created_at: string; published_at: string | null;
+}
 
 // ── premium plan and finance / liquidity ──
 export interface PlanInfo {

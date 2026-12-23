@@ -11,7 +11,16 @@ type State = { premium: { active: boolean }; capture: { state: string }; rtt_ms:
 function flow(done: Record<string, boolean>): void {
   const order = ["connect", "consent", "authorise", "creds", "signin", "plan"];
   const first = order.find((k) => !done[k]);
-  document.querySelectorAll<HTMLElement>("#flow li").forEach((li) => { const k = li.dataset.step!; li.className = done[k] ? "done" : k === first ? "now" : ""; });
+  const cards: Record<string, string> = { connect: "conn", consent: "consent", authorise: "auth", creds: "credsCard", signin: "siteLogin", plan: "plans" };
+  document.querySelectorAll<HTMLElement>("#flow li").forEach((li) => {
+    const k = li.dataset.step!;
+    li.className = done[k] ? "done" : k === first ? "now" : "";
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.setAttribute("aria-label", `Go to setup step ${order.indexOf(k) + 1}`);
+    li.onclick = () => document.getElementById(cards[k])?.scrollIntoView({ behavior: "smooth", block: "center" });
+    li.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); li.click(); } };
+  });
 }
 
 async function render(): Promise<void> {
@@ -72,5 +81,6 @@ $("auth").addEventListener("submit", async (e) => {
   await render();
 });
 
-chrome.storage.onChanged.addListener((c) => { if (c.siteState || c.status || c.siteIds) void render(); });
+chrome.storage.onChanged.addListener((c) => { if (c.siteState || c.status || c.siteIds || c.settings) void render(); });
+window.addEventListener("churnce:render", () => void render());
 void initIdentity(() => void render()).then(render);

@@ -142,7 +142,7 @@ export function AnalyserPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Pro · developer tool" title="Codebase analyser" lede="Connect the website's source, pick a bug reported on the dashboard, and see where it likely originates, what a change would touch, and what looks fragile nearby." />
+      <PageHead eyebrow="Pro · paas tool" title="Codebase Minethrough⚒" lede="🛈 explicit bug bounty hunter written in rust" />
       <div className="fin-cols">
         <Card>
           <h3><IconGithub /> Connect a GitHub repository</h3>

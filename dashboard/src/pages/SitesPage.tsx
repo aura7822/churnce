@@ -156,7 +156,7 @@ export function SitesPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Connected websites" title="Sites and roles" lede="Every website an extension reports from. Assign the dashboard role its owner or developer receives, and open a site to watch its logs and live extension activity." />
+      <PageHead eyebrow="" title="Sites and roles" lede="connected websites metainfo" />
       {sites.error && <ErrorNote message={sites.error} retry={sites.reload} />}
       {view.host && <Banner tone="info">Every page is limited to <span className="chip-address">{view.host}</span>. <button type="button" className="chip" onClick={() => view.set(null)}>Show all websites</button></Banner>}
       {!canManage && <Banner tone="info">Roles can only be changed by an administrator. You can still open a site to view its activity.</Banner>}

@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { "/api": { target: process.env.CHURNCE_API ?? "http://localhost:8000", changeOrigin: true, ws: true } },
+    proxy: { "/api": { target: process.env.CHURNCE_API ?? "https://churnce.onrender.com", changeOrigin: true, ws: true } },
   },
   build: { sourcemap: true, target: "es2022" },
 });

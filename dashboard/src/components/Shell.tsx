@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
 import {
-  IconActions, IconChunks, IconEvents, IconMail, IconMoon, IconSun, IconLogout, IconMore, IconOverview, IconPipeline, IconTerminal, IconUser, IconGlobe, IconDocs, IconCoins, IconLock,
+  IconActions, IconChunks, IconEvents, IconMail, IconMoon, IconSun, IconPalette, IconLogout, IconMore, IconOverview, IconTerminal, IconUser, IconGlobe, IconDocs, IconCoins, IconLock,
 } from "./icons";
 import { roleLabel } from "../services/format";
 
@@ -27,10 +27,10 @@ export const NAV_BASE: Omit<NavDef, "pip">[] = [
 
 function ThemeButton() {
   const { mode, flip } = useTheme();
-  const next = mode === "dark" ? "light" : "dark";
+  const next = mode === "light" ? "dark" : mode === "dark" ? "neutral" : mode === "neutral" ? "lofi" : "light";
   return (
     <button type="button" className="theme-btn" onClick={flip} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
-      {mode === "dark" ? <IconSun /> : <IconMoon />}
+      {mode === "light" ? <IconMoon /> : mode === "dark" ? <IconSun /> : <IconPalette />}
     </button>
   );
 }
@@ -47,8 +47,8 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
     <div className="app">
       <aside className="sidebar" aria-label="Primary">
         <div className="brand">
-          <div className="brand-mark"><IconPipeline /></div>
-          <div><div className="brand-name">Churnce</div><div className="brand-sub">Control room</div></div>
+          
+          <div><div className="brand-name">Churnce®</div><div className="brand-sub">Control room</div></div>
         </div>
         <nav className="nav">
           {nav.map((n) => (

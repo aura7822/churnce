@@ -27,11 +27,11 @@ export function EventsPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Collector" title="Live event stream" lede="Normalized, privacy-filtered events as the backend stored them. Raw field values, keystrokes and payment data never reach this table." />
+      <PageHead eyebrow="" title="Live event monitoring" lede="" />
       {res.error && <ErrorNote message={res.error} retry={res.reload} />}
       <Card title="Incoming events" icon={<IconEvents />} sub={`${rows.length} most recent`}>
         {!res.data ? <Skeleton rows={6} h={40} /> : rows.length === 0 ? (
-          <Empty icon={<IconEvents />} title="No events yet">Run a scripted journey from the overview or point the extension at an authorised site.</Empty>
+          <Empty icon={<IconEvents />} title="No events yet">Event instances display here from connected sites for explicit monitoring</Empty>
         ) : (
           <div className="table-wrap">
             <table className="t">

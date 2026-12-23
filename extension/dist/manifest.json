@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Churnce Observer",
+  "name": "Churnce®",
   "description": "Consent-based, real-time friction signals from websites you own or are authorised to monitor. No keystrokes, no form values, no cookie values.",
   "version": "1.2.0",
   "minimum_chrome_version": "120",
@@ -18,11 +18,18 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Churnce Observer",
-    "default_popup": "popup.html"
+    "default_title": "Churnce®",
+    "default_popup": "popup.html",
+    "default_icon": "favicon.svg"
   },
   "options_page": "settings.html",
   "optional_permissions": [
     "cookies"
-  ]
+  ],
+  "icons": {
+    "16": "favicon.svg",
+    "32": "favicon.svg",
+    "48": "favicon.svg",
+    "128": "favicon.svg"
+  }
 }

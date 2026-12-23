@@ -12,7 +12,7 @@ export interface Settings {
   dashboardUrl: string;
 }
 
-export const DEFAULTS: Settings = { backendUrl: "http://localhost:8000", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "http://localhost:5173" };
+export const DEFAULTS: Settings = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
 
 export async function loadSettings(): Promise<Settings> {
   const got = await chrome.storage.local.get("settings");

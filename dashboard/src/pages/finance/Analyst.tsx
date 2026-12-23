@@ -22,7 +22,7 @@ export function CentsMascot({ className = "cents-mascot" }: { className?: string
   );
 }
 
-/** Cents AI: the virtual financial analyst. Summarises the liquidity metrics (Gemini when a key is configured, rules otherwise) and answers questions. */
+/** Cents AI: the virtual business analyst. Summarises the liquidity metrics (Gemini when a key is configured, rules otherwise) and answers questions. */
 /** Compact launcher: sits above the top-right actions. Only a click opens the full-width window. */
 export function CentsChip({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
@@ -65,7 +65,7 @@ export function Analyst({ ready, open, onClose }: { ready: boolean; open: boolea
     <section className="cents" aria-label="Cents AI">
       {open && (
         <div id="cents-panel" className="cents-panel">
-          <div className="cents-win-head"><CentsMascot className="cents-mascot-sm" /><b>Cents AI · virtual financial analyst</b><span className="spacer" /><button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button></div>
+          <div className="cents-win-head"><CentsMascot className="cents-mascot-sm" /><b>Cents AI · virtual business analyst</b><span className="spacer" /><button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button></div>
           <div>
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
               <Badge tone={sum?.provider === "gemini" ? "violet" : ""}>{sum ? (sum.provider === "gemini" ? "Gemini" : "Rules engine") : "…"}</Badge>
@@ -85,7 +85,7 @@ export function Analyst({ ready, open, onClose }: { ready: boolean; open: boolea
       </div>
           </div>
           <div className="cents-chatcol">
-      <div className="cents-chat" role="log" aria-label="Chat with Cents AI" aria-live="polite">
+      <div className="cents-chat" role="log" aria-label="Brainstorm with Cents AI" aria-live="polite">
         {turns.map((t, i) => <div key={i} className={`bubble ${t.role}`}>{t.text}</div>)}
         {sending && <div className="bubble analyst typing" aria-label="Cents AI is typing"><i /><i /><i /></div>}
         <div ref={end} />
