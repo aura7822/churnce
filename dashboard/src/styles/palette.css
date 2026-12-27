@@ -1,0 +1,138 @@
+/* ───────────────────────── Palettes: 60 dominant · 30 secondary · 10 accent (loaded last) ─────────────────────────
+   LIGHT    #F0E5DB dominant (page, cards)   · #474329 secondary (text, fills, buttons) · #22C55E accent (highlights, marks)
+   NEUTRAL  #DFBFA0 dominant                 · #7A3E26 secondary                          · #0C4580 accent
+   DARK     #171F44 dominant                 · #74FFED secondary                          · #FE8101 accent
+   Graphs add extra hues (--c3..--c6) so categories stay separable. Token ROLES are unchanged from the flat theme. */
+:root {
+  color-scheme: light;
+  --cream: #f0e5db; --cream-hi: #fbf6f1; --cream-lo: #e4d6c9;
+  --sage: #22c55e; --sage-hi: #4ade80; --sage-lo: #16a34a;
+  --wine: #474329; --wine-hi: #5c573a; --wine-lo: #35321e; --wine-deep: #25230f;
+  --bg: #f0e5db; --bg-2: #e4d6c9; --surface: #f6eee6; --surface-hi: #fbf6f1;
+  --line: rgba(71,67,41,.2); --line-strong: rgba(71,67,41,.5);
+  --ink: #474329; --text: #474329; --muted: #666140; --faint: #6f6a47;
+  --teal: #474329; --teal-deep: #35321e; --blue: #2b6f8e; --blue-deep: #1f5570;
+  --amber: #a87a00; --amber-deep: #7d5a00; --red: #b3402a; --red-deep: #8a2f1e; --green: #1f9d4d; --violet: #7d5590;
+  --accent-text: #474329; --on-light: #474329; --bar: #474329; --metric: #474329; --tile-metric: #22c55e;
+  --c1: #474329; --c2: #22c55e; --c3: #c2410c; --c4: #2b7a9b; --c5: #8a5a9e; --c6: #b58900;
+  --btn-bg: #474329; --btn-hi: #5c573a; --btn-lo: #25230f; --btn-fg: #f0e5db; --btn-hover: #5a5535;
+  --acc-bg: #22c55e; --acc-hi: #4ade80; --acc-lo: #15803d; --acc-fg: #14210f; --acc-hover: #34d06c;
+  --w3-a: #474329; --w3-b: #22c55e; --w3-c: #c2410c;
+  --w3-grad: linear-gradient(135deg, #474329, #22c55e);
+  --w3-hair: linear-gradient(135deg, #474329, #22c55e);
+  --w3-card: var(--surface); --w3-shadow: none;
+  --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
+  --neon: #b3402a;
+  --clay-hi: transparent; --clay-lo: rgba(71,67,41,.2);
+}
+:root[data-theme="neutral"] {
+  color-scheme: light;
+  --cream: #dfbfa0; --cream-hi: #f0dac6; --cream-lo: #d2ae8d;
+  --sage: #0c4580; --sage-hi: #2a66a8; --sage-lo: #08305c;
+  --wine: #7a3e26; --wine-hi: #93502f; --wine-lo: #5e2e1b; --wine-deep: #3b1d10;
+  --bg: #dfbfa0; --bg-2: #d2ae8d; --surface: #e8cfb6; --surface-hi: #f0dac6;
+  --line: rgba(122,62,38,.24); --line-strong: rgba(122,62,38,.55);
+  --ink: #3b1d10; --text: #3b1d10; --muted: #5e321e; --faint: #6a3a24;
+  --teal: #7a3e26; --teal-deep: #5e2e1b; --blue: #0c4580; --blue-deep: #08305c;
+  --amber: #a86b00; --amber-deep: #7d4f00; --red: #b23a2e; --red-deep: #8a2a20; --green: #2e7d4f; --violet: #7a4a8a;
+  --accent-text: #7a3e26; --on-light: #3b1d10; --bar: #7a3e26; --metric: #0c4580; --tile-metric: #dfbfa0;
+  --c1: #7a3e26; --c2: #0c4580; --c3: #b8860b; --c4: #3e8e7e; --c5: #a04668; --c6: #5b5ba6;
+  --btn-bg: #7a3e26; --btn-hi: #93502f; --btn-lo: #3b1d10; --btn-fg: #f7e9da; --btn-hover: #8a4930;
+  --acc-bg: #0c4580; --acc-hi: #2a66a8; --acc-lo: #062a52; --acc-fg: #ffffff; --acc-hover: #14569d;
+  --w3-a: #7a3e26; --w3-b: #0c4580; --w3-c: #b23a2e;
+  --w3-grad: linear-gradient(135deg, #7a3e26, #0c4580); --w3-hair: linear-gradient(135deg, #7a3e26, #0c4580);
+  --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
+  --w3-card: var(--surface); --w3-shadow: none;
+  --neon: #b23a2e; --clay-hi: transparent; --clay-lo: rgba(94,46,27,.24);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cream: #74ffed; --cream-hi: #a8fff4; --cream-lo: #4fd9c8;
+  --sage: #fe8101; --sage-hi: #ffa03a; --sage-lo: #c96300;
+  --wine: #0f1530; --wine-hi: #1d2755; --wine-lo: #0a0f24; --wine-deep: #070b1a;
+  --bg: #171f44; --bg-2: #121935; --surface: #1d2755; --surface-hi: #243064;
+  --line: rgba(116,255,237,.18); --line-strong: rgba(116,255,237,.45);
+  --ink: #d4fff9; --text: #d4fff9; --muted: #8fd9ce; --faint: #7fc7bd;
+  --teal: #74ffed; --teal-deep: #4fd9c8; --blue: #8b9cff; --blue-deep: #6678e0;
+  --amber: #fe8101; --amber-deep: #c96300; --red: #ff6b6b; --red-deep: #e04a4a; --green: #5ce0a0; --violet: #c79bff;
+  --accent-text: #74ffed; --on-light: #171f44; --bar: #74ffed; --metric: #74ffed; --tile-metric: #fe8101;
+  --c1: #74ffed; --c2: #fe8101; --c3: #8b9cff; --c4: #ffd166; --c5: #ff6b8a; --c6: #5ce0a0;
+  --btn-bg: #74ffed; --btn-hi: #a8fff4; --btn-lo: #2f9f93; --btn-fg: #171f44; --btn-hover: #5fe8d6;
+  --acc-bg: #fe8101; --acc-hi: #ffa03a; --acc-lo: #a85200; --acc-fg: #171f44; --acc-hover: #ff9425;
+  --w3-a: #74ffed; --w3-b: #fe8101; --w3-c: #ff6b8a;
+  --w3-grad: linear-gradient(135deg, #74ffed, #fe8101); --w3-hair: linear-gradient(135deg, #74ffed, #fe8101);
+  --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
+  --w3-card: var(--surface); --w3-shadow: none;
+  --neon: #fe8101; --clay-hi: transparent; --clay-lo: rgba(5,8,24,.6);
+}
+/* hard-coded colours left over from the earlier themes */
+:root[data-theme="dark"] .card.wine, :root[data-theme="dark"] .rag-window, :root[data-theme="dark"] .hero, :root[data-theme="dark"] .fin-hero, :root[data-theme="dark"] .premium-hero, :root[data-theme="dark"] .login-hero,
+:root[data-theme="dark"] .clay, :root[data-theme="dark"] .cents-bar, :root[data-theme="dark"] .cookie, :root[data-theme="dark"] .cents-chip, :root[data-theme="dark"] .plan-card.pro,
+:root[data-theme="dark"] .mail-counter.primary, :root[data-theme="dark"] .rag-window .rag-step, :root[data-theme="dark"] .rag-window .stage { background-color: var(--wine) !important; }
+:root[data-theme="dark"] .sidebar-user, :root[data-theme="dark"] .fin-term, :root[data-theme="dark"] .code-snip { background-color: var(--wine-lo) !important; }
+:root[data-theme="dark"] .docs-btn, :root[data-theme="dark"] .btn-digest, :root[data-theme="dark"] .btn-digest:hover:not(:disabled), :root[data-theme="dark"] .docs-btn:hover { background-color: var(--acc-bg) !important; color: var(--acc-fg) !important; border-color: var(--acc-lo) !important; }
+:root[data-theme="dark"] .docs-btn svg, :root[data-theme="dark"] .btn-digest svg { color: var(--acc-fg) !important; }
+:root[data-theme="dark"] .dial { --c: #74ffed; }
+:root[data-theme="dark"] .algo.on, :root[data-theme="dark"] .mini-go { color: var(--btn-fg) !important; }
+:root[data-theme="neutral"] .k-value, :root[data-theme="neutral"] .ratio-val, :root[data-theme="neutral"] .ci-metric b, :root[data-theme="neutral"] .stat-value, :root[data-theme="neutral"] .plan-price,
+:root[data-theme="neutral"] .fb-avg, :root[data-theme="neutral"] .num, :root[data-theme="neutral"] .k-value .num { color: var(--metric) !important; text-shadow: none !important; }
+:root[data-theme="neutral"] .chart text, :root[data-theme="neutral"] .chart table, :root[data-theme="neutral"] .table-scroll table, :root[data-theme="neutral"] .trial-bar code { color: var(--text); }
+:root[data-theme="neutral"] .delta.up, :root[data-theme="neutral"] .metric-positive, :root[data-theme="neutral"] .k-value em { color: var(--green) !important; }
+:root[data-theme="neutral"] .delta.down, :root[data-theme="neutral"] .metric-negative, :root[data-theme="neutral"] .k-value .unit { color: var(--red) !important; }
+:root[data-theme="neutral"] .card.wine, :root[data-theme="neutral"] .rag-window, :root[data-theme="neutral"] .hero, :root[data-theme="neutral"] .fin-hero { color: #f7e9da; }
+
+/* ── Cards: one soft shadow, no white halo ── */
+.card, .clay, .sumcard, .mini, .qpanel, .queue-list li, .bi-gauge, .bi-kpi, .bi-verdict, .bi-actions li, .algo, .stress-card, .fx-tile,
+.sumcard:hover, .mini:hover { box-shadow: 6px 6px 14px var(--clay-lo) !important; }
+.stepper button, .mini-go, .expand-q, .timer-set button, .qp-algo select { box-shadow: 2px 2px 5px var(--clay-lo) !important; }
+.stepper input, .timer-set input { box-shadow: inset 2px 2px 4px var(--clay-lo) !important; }
+
+/* ── Summary cards: plain icons, like every other card ── */
+.sc-ico { background: none !important; background-image: none !important; width: auto; height: auto; color: var(--accent-text) !important; font-size: 16px; }
+.sc-ico svg { color: var(--accent-text) !important; }
+.pipeline-compact .stage, .pipeline-compact .stage.live { background-color: var(--surface-hi) !important; }
+.pipeline-compact .stage.live { border-bottom-color: var(--w3-b); }
+
+/* ── Top bar: same surface as the page, no divider; bare theme toggle ── */
+.topbar { background: var(--bg) !important; background-color: var(--bg) !important; border-bottom: 0 !important; box-shadow: none !important; }
+.topbar-title { border-left-color: var(--line-strong); }
+.theme-btn, .theme-btn:hover, .theme-btn:active { background: transparent !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; min-width: 0; min-height: 0; padding: 6px; color: var(--accent-text); }
+.theme-btn svg { font-size: 22px; }
+
+/* ── Buttons: solid fills only, one colour for the chunk timer controls ── */
+.algo.on, .mini-go, .timer-set .go, .timer-set button.on, .mini-go.go-resume, .btn, .btn-clay, .btn-brutal, .docs-btn { background-image: none !important; }
+.mini-go, .mini-go.go-resume, .timer-set button, .timer-set .go, .timer-set button.on, .mini-actions .btn, .mini-actions .btn-brutal, .mini-actions .btn.go, .mini-actions .btn.stop {
+  background: var(--btn-bg) !important; background-color: var(--btn-bg) !important; color: var(--btn-fg) !important; border: 1px solid var(--btn-lo) !important; border-bottom: 3px solid var(--btn-lo) !important; }
+.mini-actions .btn svg, .timer-set button svg { color: var(--btn-fg) !important; }
+.mini-actions .btn:hover:not(:disabled), .timer-set button:hover:not(:disabled), .mini-go:hover:not(:disabled) { background-color: var(--btn-hover) !important; }
+.timer-set button.on { outline: 2px solid var(--w3-b); outline-offset: -2px; }
+.algo.on { background: var(--surface-hi) !important; border-color: var(--w3-b) !important; color: var(--text) !important; }
+.algo.on span { color: var(--muted) !important; }
+
+/* ── Slanted bars and stage rings ── */
+.slant-read { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.slant-read b { font: 800 24px var(--font-mono); color: var(--metric); }
+.slant-read span { font-weight: 700; color: var(--text); text-transform: capitalize; }
+.slant-read em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.slant svg { width: 100%; height: auto; display: block; overflow: visible; }
+.slant-grid { stroke: var(--line); stroke-dasharray: 2 4; }
+.slant-bar { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: bottom; animation: slant-grow .7s cubic-bezier(.3,.7,.2,1) both; animation-delay: calc(var(--i) * 70ms); transition: opacity .2s, filter .2s; }
+.slant:has(.slant-bar.on) .slant-bar:not(.on) { opacity: .45; }
+.slant-bar .face { opacity: .92; } .slant-bar .side { filter: brightness(.72); } .slant-bar .cap { filter: brightness(1.25); }
+.slant-bar.on .face { opacity: 1; }
+.slant-v { font: 700 10px var(--font-mono); fill: var(--text); } .slant-l { font: 600 9px var(--font-body); fill: var(--muted); text-transform: capitalize; }
+@keyframes slant-grow { from { transform: scaleY(0); opacity: 0; } }
+.rings { display: grid; grid-template-columns: minmax(130px, 170px) 1fr; gap: 14px; align-items: center; }
+.rings svg { width: 100%; height: auto; display: block; }
+.ring { cursor: pointer; outline: none; }
+.ring-track { fill: none; stroke: var(--bg-2); stroke-width: 9; }
+.ring-arc { fill: none; stroke-width: 9; stroke-linecap: butt; transition: stroke-width .2s, opacity .2s; animation: ring-in 1s cubic-bezier(.3,.7,.2,1) both; }
+@keyframes ring-in { from { stroke-dasharray: 0 100; } }
+.rings:has(.ring.on) .ring:not(.on) .ring-arc { opacity: .5; } .ring.on .ring-arc { stroke-width: 11; }
+.ring-v { font: 800 22px var(--font-mono); fill: var(--metric); } .ring-l { font: 700 8px var(--font-body); fill: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.ring-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ring-legend li { display: grid; grid-template-columns: 10px 1fr auto 38px; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; cursor: pointer; font-size: 12.5px; outline: none; }
+.ring-legend li.on { background: var(--surface-hi); border-color: var(--line-strong); }
+.ring-legend i { width: 10px; height: 10px; display: block; } .ring-legend b { font-family: var(--font-mono); } .ring-legend small { color: var(--muted); text-align: right; }
+@media (max-width: 520px) { .rings { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .slant-bar { animation: none; } }

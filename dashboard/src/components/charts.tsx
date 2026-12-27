@@ -311,3 +311,67 @@ export function Bullet({ label, value, target, max = 100, unit = "%", note }: { 
     </div>
   );
 }
+
+/** Slanted columns: each bar leans like a parallelogram with a lit side face. Hover, focus or arrow keys read a column; click pins it. */
+export function SlantBars({ data, label, height = 170 }: { data: Datum[]; label: string; height?: number }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const [pin, setPin] = useState<number | null>(null);
+  if (data.length === 0) return null;
+  const n = data.length, max = Math.max(1, ...data.map((d) => d.value)), total = data.reduce((a, d) => a + d.value, 0) || 1;
+  const slot = 56, w = 30, lean = 12, top = 18, base = height - 26, W = n * slot + lean + 8;
+  const act = pin ?? sel ?? 0, cur = data[Math.min(act, n - 1)];
+  return (
+    <div className="slant" role="group" aria-label={label}>
+      <div className="slant-read"><b>{cur.value.toLocaleString()}</b><span>{cur.label}</span><em>{Math.round((cur.value / total) * 100)}% of all events</em></div>
+      <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onMouseLeave={() => setSel(null)}>
+        {[0.25, 0.5, 0.75, 1].map((g) => <line key={g} className="slant-grid" x1={0} x2={W} y1={base - g * (base - top)} y2={base - g * (base - top)} />)}
+        {data.map((d, i) => {
+          const h = Math.max(3, (d.value / max) * (base - top)), x = 4 + i * slot, y = base - h, c = d.color ?? SERIES[i % SERIES.length], on = i === act;
+          return (
+            <g key={d.label} className={`slant-bar ${on ? "on" : ""}`} tabIndex={0} role="button" aria-label={`${d.label}: ${d.value}`}
+              style={{ ["--i" as string]: i }} onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onClick={() => setPin(pin === i ? null : i)}
+              onKeyDown={(e) => { if (e.key === "ArrowRight") setSel(Math.min(n - 1, i + 1)); else if (e.key === "ArrowLeft") setSel(Math.max(0, i - 1)); else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPin(pin === i ? null : i); } }}>
+              <polygon className="face" points={`${x},${base} ${x + w},${base} ${x + w + lean},${base - h} ${x + lean},${base - h}`} fill={c} />
+              <polygon className="side" points={`${x + w},${base} ${x + w + 6},${base - 3} ${x + w + lean + 6},${base - h - 3} ${x + w + lean},${base - h}`} fill={c} />
+              <polygon className="cap" points={`${x + lean},${y} ${x + w + lean},${y} ${x + w + lean + 6},${y - 3} ${x + lean + 6},${y - 3}`} fill={c} />
+              <text className="slant-v" x={x + (w + lean) / 2} y={y - 7} textAnchor="middle">{d.value}</text>
+              <text className="slant-l" x={x + (w + lean) / 2} y={height - 8} textAnchor="middle">{d.label.length > 9 ? d.label.slice(0, 8) + "…" : d.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/** Concentric radial bars: one ring per stage, arc length is its share of the whole. Hover a ring or its row to read it in the centre. */
+export function StageRings({ data, label }: { data: Datum[]; label: string }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const total = data.reduce((a, d) => a + d.value, 0);
+  const act = sel ?? data.reduce((b, d, i, a) => (d.value > a[b].value ? i : b), 0);
+  const cur = data[act];
+  return (
+    <div className="rings" role="group" aria-label={label}>
+      <svg viewBox="0 0 160 160" role="img" aria-label={label} onMouseLeave={() => setSel(null)}>
+        {data.map((d, i) => {
+          const r = 68 - i * 13, pct = total ? (d.value / total) * 100 : 0, c = d.color ?? SERIES[i % SERIES.length];
+          return (
+            <g key={d.label} className={`ring ${i === act ? "on" : ""}`} onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} tabIndex={0} aria-label={`${d.label}: ${d.value}`}>
+              <circle className="ring-track" cx="80" cy="80" r={r} />
+              <circle className="ring-arc" cx="80" cy="80" r={r} stroke={c} pathLength={100} strokeDasharray={`${Math.max(pct, d.value ? 1.5 : 0)} 100`} transform="rotate(-90 80 80)" style={{ animationDelay: `${i * 120}ms` }} />
+            </g>
+          );
+        })}
+        <text className="ring-v" x="80" y="82" textAnchor="middle">{cur?.value ?? 0}</text>
+        <text className="ring-l" x="80" y="96" textAnchor="middle">{cur?.label}</text>
+      </svg>
+      <ul className="ring-legend">
+        {data.map((d, i) => (
+          <li key={d.label} className={i === act ? "on" : ""} onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} tabIndex={0}>
+            <i style={{ background: d.color ?? SERIES[i % SERIES.length] }} /><span>{d.label}</span><b>{d.value}</b><small>{total ? Math.round((d.value / total) * 100) : 0}%</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

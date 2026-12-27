@@ -18,7 +18,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<Mode>(initial);
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
-    const themeColor = mode === "lofi" ? "#4A1622" : mode === "neutral" ? "#0B0C0E" : mode === "dark" ? "#0B0C0E" : "#385144";
+    const themeColor = mode === "lofi" ? "#4A1622" : mode === "neutral" ? "#DFBFA0" : mode === "dark" ? "#171F44" : "#F0E5DB";
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
     try { localStorage.setItem(KEY, mode); } catch { /* storage can be blocked */ }
   }, [mode]);

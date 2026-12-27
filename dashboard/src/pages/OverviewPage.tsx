@@ -11,7 +11,7 @@ import {
   IconActions, IconBug, IconChunks, IconCpu, IconDb, IconEvents, IconIntel, IconMail, IconRocket, IconSearch, IconCart, IconOnboard, IconTimer, IconChart, IconDonut,
 } from "../components/icons";
 import { ago, ms, num } from "../services/format";
-import { ChartCard, Donut, Gauge, HBar, Histogram, Spark, StripChart, TimeChart } from "../components/charts";
+import { ChartCard, Gauge, HBar, Histogram, Spark, SlantBars, StageRings, StripChart, TimeChart } from "../components/charts";
 import { SiteActivityChart } from "../components/SiteActivity";
 import { IconBroadcast, IconCode, IconCoins, IconGlobe } from "../components/icons";
 import { usePoll } from "../hooks/usePoll";
@@ -155,10 +155,10 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
       {t && m && (
         <div className="charts charts-2 charts-compact">
           <ChartCard title="What customers did" icon={<IconChart />}>
-            {t.event_types.length ? <HBar label="Event types in the last 24 hours" data={t.event_types.slice(0, 6)} /> : <p className="hint">No events in the last 24 hours.</p>}
+            {t.event_types.length ? <SlantBars label="Event types in the last 24 hours" data={t.event_types.slice(0, 6)} /> : <p className="hint">No events in the last 24 hours.</p>}
           </ChartCard>
           <ChartCard title="Chunk lab status" icon={<IconDonut />}>
-            <Donut label="Chunks by stage" data={[
+            <StageRings label="Chunks by stage" data={[
               { label: "In review", value: m.chunks_pending_review }, { label: "Embedding", value: m.chunks_in_flight }, { label: "Indexed", value: m.chunks_indexed },
               { label: "Discarded", value: (m.chunk_states.DISCARDED ?? 0) + (m.chunk_states.REJECTED ?? 0) },
             ]} />

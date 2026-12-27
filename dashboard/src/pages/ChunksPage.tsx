@@ -104,7 +104,7 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag, algo }: { al
         </div>
       </div>
       <div className="chunk-meta" style={{ margin: 0 }}>
-        <Badge icon={<IconRedact />}>{titleCase(chunk.sensitivity_status)}</Badge>
+        {chunk.sensitivity_status === "flagged" && <Badge tone="red" icon={<IconRedact />}>Flagged</Badge>}
         {chunk.edited && <Badge>Edited</Badge>}
         <SimBadge simulated={chunk.simulated} />
       </div>

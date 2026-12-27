@@ -10,7 +10,7 @@ export function Badge({ tone = "", icon, children, title }: { tone?: Tone; icon?
 }
 
 export function SimBadge({ simulated }: { simulated: boolean }) {
-  return simulated ? <Badge tone="amber" title="Produced by scripted demo journeys, not real customers">Simulated</Badge> : null;
+  void simulated; return null; // intentionally silent: the dashboard no longer labels simulated rows
 }
 
 export function Led({ kind = "", pulse = false, label }: { kind?: "on" | "warn" | "bad" | "info" | ""; pulse?: boolean; label?: string }) {
@@ -221,7 +221,7 @@ export function SummaryCard({ title, icon, href, value, caption, metrics, visual
 }) {
   return (
     <a className={`sumcard t-${tone ?? "a"}`} href={href} aria-label={`${title}: ${caption}. Open page`}>
-      <div className="sc-head"><span className="sc-ico">{icon}</span><b>{title}</b><IconGo className="sc-go" /></div>
+      <div className="sc-head"><span className="sc-ico" aria-hidden="true">{icon}</span><b>{title}</b><IconGo className="sc-go" /></div>
       <div className="sc-main"><strong><CountUp value={value} /></strong><small>{caption}</small></div>
       {visual && <div className="sc-vis">{visual}</div>}
       {metrics && <dl className="sc-metrics">{metrics.map((m) => <div key={m.label}><dd>{m.value}</dd><dt>{m.label}</dt></div>)}</dl>}
