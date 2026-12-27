@@ -1,6 +1,6 @@
 /* ───────────────────────── Palettes: 60 dominant · 30 secondary · 10 accent (loaded last) ─────────────────────────
    LIGHT    #F0E5DB dominant (page, cards)   · #474329 secondary (text, fills, buttons) · #22C55E accent (highlights, marks)
-   NEUTRAL  #DFBFA0 dominant                 · #7A3E26 secondary                          · #0C4580 accent
+   NEUTRAL  #DFBFA0 dominant                 · #7A3E26 secondary                          · #000000 accent
    DARK     #171F44 dominant                 · #74FFED secondary                          · #FE8101 accent
    Graphs add extra hues (--c3..--c6) so categories stay separable. Token ROLES are unchanged from the flat theme. */
 :root {
@@ -28,19 +28,19 @@
 :root[data-theme="neutral"] {
   color-scheme: light;
   --cream: #dfbfa0; --cream-hi: #f0dac6; --cream-lo: #d2ae8d;
-  --sage: #0c4580; --sage-hi: #2a66a8; --sage-lo: #08305c;
+  --sage: #000000; --sage-hi: #1a1a1a; --sage-lo: #000000;
   --wine: #7a3e26; --wine-hi: #93502f; --wine-lo: #5e2e1b; --wine-deep: #3b1d10;
   --bg: #dfbfa0; --bg-2: #d2ae8d; --surface: #e8cfb6; --surface-hi: #f0dac6;
   --line: rgba(122,62,38,.24); --line-strong: rgba(122,62,38,.55);
   --ink: #3b1d10; --text: #3b1d10; --muted: #5e321e; --faint: #6a3a24;
-  --teal: #7a3e26; --teal-deep: #5e2e1b; --blue: #0c4580; --blue-deep: #08305c;
+  --teal: #7a3e26; --teal-deep: #5e2e1b; --blue: #000000; --blue-deep: #000000;
   --amber: #a86b00; --amber-deep: #7d4f00; --red: #b23a2e; --red-deep: #8a2a20; --green: #2e7d4f; --violet: #7a4a8a;
-  --accent-text: #7a3e26; --on-light: #3b1d10; --bar: #7a3e26; --metric: #0c4580; --tile-metric: #dfbfa0;
-  --c1: #7a3e26; --c2: #0c4580; --c3: #b8860b; --c4: #3e8e7e; --c5: #a04668; --c6: #5b5ba6;
+  --accent-text: #000000; --on-light: #3b1d10; --bar: #7a3e26; --metric: #000000; --tile-metric: #dfbfa0;
+  --c1: #7a3e26; --c2: #000000; --c3: #b8860b; --c4: #000000; --c5: #a04668; --c6: #5b5ba6;
   --btn-bg: #7a3e26; --btn-hi: #93502f; --btn-lo: #3b1d10; --btn-fg: #f7e9da; --btn-hover: #8a4930;
-  --acc-bg: #0c4580; --acc-hi: #2a66a8; --acc-lo: #062a52; --acc-fg: #ffffff; --acc-hover: #14569d;
-  --w3-a: #7a3e26; --w3-b: #0c4580; --w3-c: #b23a2e;
-  --w3-grad: linear-gradient(135deg, #7a3e26, #0c4580); --w3-hair: linear-gradient(135deg, #7a3e26, #0c4580);
+  --acc-bg: #000000; --acc-hi: #1a1a1a; --acc-lo: #000000; --acc-fg: #ffffff; --acc-hover: #262626;
+  --w3-a: #7a3e26; --w3-b: #000000; --w3-c: #b23a2e;
+  --w3-grad: linear-gradient(135deg, #7a3e26, #000000); --w3-hair: linear-gradient(135deg, #7a3e26, #000000);
   --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
   --w3-card: var(--surface); --w3-shadow: none;
   --neon: #b23a2e; --clay-hi: transparent; --clay-lo: rgba(94,46,27,.24);
