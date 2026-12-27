@@ -98,7 +98,7 @@ def extend(db: Session, org_id: str, chunk_id: str, actor: str, seconds: int = E
         raise PipelineError("This chunk is waiting for a free review slot; its countdown has not started")
     if chunk.review_mode == "manual" or chunk.review_deadline is None:
         raise PipelineError("This chunk is in manual review and has no countdown to extend")
-    now = utcnow()
+    now = chunk.paused_at or utcnow()  # while paused, time is frozen at the pause instant
     base = max(chunk.review_deadline, now)  # extending an already-lapsed deadline restarts from now
     new_deadline = min(base + timedelta(seconds=seconds), now + timedelta(seconds=MAX_DEADLINE_AHEAD_SECONDS))
     res = db.execute(
@@ -206,6 +206,7 @@ def queue_settings(db: Session, org_id: str) -> dict:
         "algorithm": cq.normalise_algorithm(getattr(cfg, "scheduler", None)),
         "slots": max(cq.MIN_SLOTS, min(cq.MAX_SLOTS, int(getattr(cfg, "queue_slots", None) or cq.DEFAULT_SLOTS))),
         "review_seconds": (cfg.review_seconds if cfg else None) or settings.review_seconds,
+        "paused": bool(getattr(cfg, "queue_paused", False)),
     }
 
 
@@ -255,6 +256,8 @@ def rebalance(db: Session, org_id: str) -> None:
         elif c.waiting:
             c.waiting, c.hold_until = False, None
             c.review_deadline = now + timedelta(seconds=st["review_seconds"])
+        if st["paused"] and c.id not in wait_ids and c.review_mode == "auto" and c.review_deadline is not None and c.paused_at is None:
+            c.paused_at = now  # new chunks join a paused queue frozen
 
 
 def _require_adjustable(chunk: Chunk) -> None:
@@ -273,8 +276,8 @@ def set_timer(db: Session, org_id: str, chunk_id: str, actor: str, seconds: int)
         raise PipelineError(f"Choose between {MIN_TIMER_SECONDS} and {MAX_DEADLINE_AHEAD_SECONDS} seconds", 422)
     chunk = _get(db, chunk_id, org_id)
     _require_adjustable(chunk)
-    now = utcnow()
-    chunk.review_deadline, chunk.hold_until, chunk.updated_at = now + timedelta(seconds=seconds), None, now
+    now = chunk.paused_at or utcnow()
+    chunk.review_deadline, chunk.hold_until, chunk.updated_at = now + timedelta(seconds=seconds), None, utcnow()
     audit(db, org_id, actor, "chunk_timer_set", "chunk", chunk.id, chunk.state, chunk.state, {"seconds": seconds})
     return chunk
 
@@ -283,24 +286,64 @@ def bulk_timer(db: Session, org_id: str, actor: str, seconds: int, mode: str = "
     """Adjust the countdowns of every running chunk in one step (or just ``ids``). ``set`` makes them all read
     ``seconds`` from now; ``add`` pushes each one out by ``seconds`` (capped at 10 minutes ahead)."""
     seconds = int(seconds)
-    if mode not in ("set", "add"):
-        raise PipelineError("mode must be 'set' or 'add'", 422)
+    if mode not in ("set", "add", "sub"):
+        raise PipelineError("mode must be 'set', 'add' or 'sub'", 422)
     if not (MIN_TIMER_SECONDS if mode == "set" else 1) <= seconds <= MAX_DEADLINE_AHEAD_SECONDS:
         raise PipelineError(f"Choose between {MIN_TIMER_SECONDS if mode == 'set' else 1} and {MAX_DEADLINE_AHEAD_SECONDS} seconds", 422)
-    now = utcnow()
-    cap = now + timedelta(seconds=MAX_DEADLINE_AHEAD_SECONDS)
+    real_now = utcnow()
+    cap = real_now + timedelta(seconds=MAX_DEADLINE_AHEAD_SECONDS)
     n = 0
     for c in pending_rows(db, org_id):
         if ids is not None and c.id not in ids:
             continue
         if c.state != ChunkState.PENDING_REVIEW or c.review_mode == "manual" or c.waiting or c.review_deadline is None:
             continue
+        now = c.paused_at or real_now
         base = max(c.review_deadline, now)
-        c.review_deadline = now + timedelta(seconds=seconds) if mode == "set" else min(base + timedelta(seconds=seconds), cap)
-        c.hold_until, c.updated_at = None, now
+        if mode == "set":
+            c.review_deadline = now + timedelta(seconds=seconds)
+        elif mode == "add":
+            c.review_deadline = min(base + timedelta(seconds=seconds), cap)
+        else:  # subtract, but never below 1 s of remaining time so nothing auto-approves by surprise
+            c.review_deadline = max(c.review_deadline - timedelta(seconds=seconds), now + timedelta(seconds=1))
+        c.hold_until, c.updated_at = None, real_now
         n += 1
     if n:
         audit(db, org_id, actor, "chunk_timers_bulk", "chunk", "*", None, None, {"seconds": seconds, "mode": mode, "chunks": n})
+    return n
+
+
+def pause_all(db: Session, org_id: str, actor: str) -> int:
+    """Global hold: freeze every running countdown. The setting persists, so chunks that arrive or are promoted later are frozen too."""
+    cfg = _cfg(db, org_id)
+    if cfg is None:
+        raise PipelineError("Monitoring is not configured for this organisation", 409)
+    cfg.queue_paused = True
+    now = utcnow()
+    n = 0
+    for c in pending_rows(db, org_id):
+        if c.state == ChunkState.PENDING_REVIEW and c.review_mode == "auto" and not c.waiting and c.review_deadline is not None and c.paused_at is None:
+            c.paused_at = now
+            n += 1
+    audit(db, org_id, actor, "chunk_queue_paused", "monitoring_config", cfg.id, None, None, {"chunks": n})
+    return n
+
+
+def resume_all(db: Session, org_id: str, actor: str) -> int:
+    """Release the global hold. Every frozen countdown continues with exactly the time it had left."""
+    cfg = _cfg(db, org_id)
+    if cfg is None:
+        raise PipelineError("Monitoring is not configured for this organisation", 409)
+    cfg.queue_paused = False
+    now = utcnow()
+    n = 0
+    for c in pending_rows(db, org_id):
+        if c.paused_at is not None:
+            if c.review_deadline is not None:
+                c.review_deadline = c.review_deadline + (now - c.paused_at)
+            c.paused_at = None
+            n += 1
+    audit(db, org_id, actor, "chunk_queue_resumed", "monitoring_config", cfg.id, None, None, {"chunks": n})
     return n
 
 
@@ -472,6 +515,7 @@ def sweep_review_gate(db: Session) -> int:
             Chunk.state == ChunkState.PENDING_REVIEW,
             Chunk.review_mode == "auto",
             Chunk.waiting.is_(False),
+            Chunk.paused_at.is_(None),
             Chunk.review_deadline.is_not(None),
             Chunk.review_deadline <= now,
             Chunk.sensitivity_status != "flagged",

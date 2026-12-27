@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { IconCheck, IconGo, IconInfo, IconSpinner, IconWarn, IconX } from "./icons";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { IconCheck, IconCopy, IconGo, IconInfo, IconSpinner, IconWarn, IconX } from "./icons";
 import type { PolicyCheck } from "../types";
 import { titleCase } from "../services/format";
 
@@ -32,12 +32,32 @@ export function Button({
   );
 }
 
+/** Counts a number up from zero on first display, keeping any prefix or suffix ("KES 1,204", "35 ms"). Other content passes through. */
+export function CountUp({ value, ms = 1100 }: { value: ReactNode; ms?: number }) {
+  const m = typeof value === "string" ? /^([^\d-]*)(\d[\d,]*(?:\.\d+)?)(.*)$/.exec(value) : typeof value === "number" ? ["", "", String(value), ""] : null;
+  const target = m ? Number(m[2].replace(/,/g, "")) : NaN;
+  const [shown, setShown] = useState<number>(0);
+  useEffect(() => {
+    if (!Number.isFinite(target) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(target); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => { const p = Math.min(1, (now - t0) / ms); setShown(target * (1 - Math.pow(1 - p, 3))); if (p < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  if (!m || !Number.isFinite(target)) return <>{value}</>;
+  const raw = typeof value === "string" ? m[2] : String(value);
+  const dec = raw.includes(".") ? raw.split(".")[1].length : 0;
+  const text = shown.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: raw.includes(",") });
+  return <>{typeof value === "string" ? m[1] : ""}{text}{typeof value === "string" ? m[3] : ""}</>;
+}
+
 export function Stat({ label, value, note, icon, tone = "", spark }: { label: string; value: ReactNode; note?: ReactNode; icon: ReactNode; tone?: "amber" | "blue" | "violet" | "rose" | ""; spark?: ReactNode }) {
   return (
     <div className={`clay ${tone}`}>
       {spark}
       <div className="k-label">{icon}{label}</div>
-      <div className="k-value">{value}</div>
+      <div className="k-value"><CountUp value={value} /></div>
       {note && <div className="k-note">{note}</div>}
     </div>
   );
@@ -174,14 +194,14 @@ export function StateBadge({ state }: { state: string }) {
 }
 
 /** Countdown ring. Pure SVG with theme tokens for track, arc and digits, so it stays legible in every colour mode. */
-export function Dial({ seconds, total, held, idle, waiting, label }: { seconds: number | null; total: number; held?: boolean; idle?: boolean; waiting?: boolean; label?: string }) {
+export function Dial({ seconds, total, held, paused, idle, waiting, label }: { seconds: number | null; total: number; held?: boolean; paused?: boolean; idle?: boolean; waiting?: boolean; label?: string }) {
   const s = seconds ?? 0;
   const none = idle || waiting || seconds === null;
   const p = none ? 0 : Math.max(0, Math.min(1, s / Math.max(1, total)));
   const cls = waiting ? "wait" : none ? "idle" : held ? "hold" : s <= 5 ? "urgent" : "";
   const R = 24, C = 2 * Math.PI * R;
   const digits = waiting ? "···" : seconds === null ? "∞" : s >= 600 ? `${Math.ceil(s / 60)}m` : String(Math.ceil(s));
-  const unit = waiting ? "QUEUED" : seconds === null ? "MANUAL" : held ? "HELD" : s >= 600 ? "MIN" : "SEC";
+  const unit = waiting ? "QUEUED" : seconds === null ? "MANUAL" : paused ? "PAUSED" : held ? "HELD" : s >= 600 ? "MIN" : "SEC";
   return (
     <div className={`dial ${cls}`} role="timer" aria-label={label ?? (waiting ? "Waiting for a free review slot" : seconds === null ? "Waiting for operator" : `${Math.ceil(s)} seconds until automatic ingestion`)}>
       <svg viewBox="0 0 60 60" aria-hidden="true">
@@ -202,9 +222,27 @@ export function SummaryCard({ title, icon, href, value, caption, metrics, visual
   return (
     <a className={`sumcard t-${tone ?? "a"}`} href={href} aria-label={`${title}: ${caption}. Open page`}>
       <div className="sc-head"><span className="sc-ico">{icon}</span><b>{title}</b><IconGo className="sc-go" /></div>
-      <div className="sc-main"><strong>{value}</strong><small>{caption}</small></div>
+      <div className="sc-main"><strong><CountUp value={value} /></strong><small>{caption}</small></div>
       {visual && <div className="sc-vis">{visual}</div>}
       {metrics && <dl className="sc-metrics">{metrics.map((m) => <div key={m.label}><dd>{m.value}</dd><dt>{m.label}</dt></div>)}</dl>}
     </a>
+  );
+}
+
+/** Copies text to the clipboard; falls back to a hidden textarea where the async API is unavailable. */
+export function CopyButton({ text, label = "Copy message" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); } finally { t.remove(); }
+    }
+    setDone(true); window.setTimeout(() => setDone(false), 1800);
+  };
+  return (
+    <button type="button" className="btn btn-neu btn-sm copy-btn" onClick={() => void copy()} aria-live="polite">
+      {done ? <IconCheck /> : <IconCopy />} {done ? "Copied" : label}
+    </button>
   );
 }

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FILM_CHAPTERS, FILM_TOTAL_DURATION, getChapterAtTime } from "../data/churnceStoryboard";
-import { IconPause, IconPlay, IconSoundOff, IconSoundOn } from "./icons";
+import { IconPause, IconPlay } from "./icons";
 
 /** The product film shown beside the sign-in form. Captions are burnt into the video, so it is readable muted. */
 export function LoginFilm() {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(true);
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
+  useEffect(() => { if (ref.current) ref.current.muted = true; }, []); // always silent: the captions carry the message
 
   // Autoplay muted, unless the visitor asked their system for reduced motion.
   useEffect(() => {
@@ -37,12 +37,12 @@ export function LoginFilm() {
           ref={ref}
           src="/churnce-film.mp4"
           poster="/churnce-poster.jpg"
-          muted={muted}
+          muted loop
           playsInline
           preload="metadata"
           onPlay={() => { setPlaying(true); }}
           onPause={() => setPlaying(false)}
-          onEnded={() => { setPlaying(false); }}
+          onEnded={() => { ref.current?.play().catch(() => undefined); }}
           onError={() => setFailed(true)}
           onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
           aria-label={`${FILM_TOTAL_DURATION}-second product film with on-screen captions`}
@@ -51,7 +51,6 @@ export function LoginFilm() {
       </div>
       <div className="film-bar" role="group" aria-label="Film controls">
         <button type="button" className="film-btn" onClick={toggle} aria-label={playing ? "Pause film" : "Play film"}>{playing ? <IconPause /> : <IconPlay />}</button>
-        <button type="button" className="film-btn" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!muted}>{muted ? <IconSoundOff /> : <IconSoundOn />}</button>
         <nav className="film-chapters" aria-label="Film chapters">
           {FILM_CHAPTERS.map((c) => (
             <button key={c.id} type="button" onClick={() => jump(c.start)} aria-current={c.id === current.id ? "step" : undefined} title={c.headline}>

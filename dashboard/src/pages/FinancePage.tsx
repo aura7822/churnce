@@ -6,7 +6,7 @@ import { useToast } from "../hooks/useToast";
 import { ringCaptureBell, unlockBell } from "../hooks/useBell";
 import type { FinanceSummary, FinTxn, PlanAccess } from "../types";
 import { Badge, Banner, Button, Card, Empty, ErrorNote, Meter, Modal, PageHead, Segmented, Skeleton, Stat } from "../components/ui";
-import { ChartCard, HBar, TimeChart } from "../components/charts";
+import { ChartCard, HBar, StripChart, TimeChart } from "../components/charts";
 import { IconActions, IconBank, IconChart, IconCoins, IconDonut, IconGlobe, IconHeart, IconSparkle, IconTimer, IconTrendUp, IconWallet, IconWarn, IconTerminal } from "../components/icons";
 import { ago, kes, num, titleCase } from "../services/format";
 import { Upsell } from "./finance/Upsell";
@@ -147,10 +147,18 @@ function Cashflow({ site, setSite, isAdmin }: { site: string | null; setSite: (s
             </Card>
           )}
 
+          {s.series.net.length > 1 && (
+            <Card className="strip-card" title="Net cashflow by day" icon={<IconTrendUp />} sub="Last 7 days with change on the previous day. Hover or use arrow keys to inspect.">
+              <StripChart label="Net cashflow for each of the last 7 days" variant="bars" height={104} fmt={(v) => money(v, cur, true)}
+                items={s.series.net.slice(-7).map((v, i, a) => ({ label: day(s.series.dates.slice(-7)[i]), value: Math.max(0, v), sub: v < 0 ? `net ${money(v, cur, true)}` : undefined,
+                  delta: i > 0 && a[i - 1] ? Math.round(((v - a[i - 1]) / Math.abs(a[i - 1])) * 1000) / 10 : null }))} />
+            </Card>
+          )}
+
           {chart && (
             <div className="charts charts-2">
               <ChartCard title="Cashflow" icon={<IconChart />}>
-                <TimeChart label={`Inflow, outflow and net cashflow per day over ${s.days} days`} labels={chart.cash.labels} series={chart.cash.series} fmtX={day} fmtY={(v) => money(v, cur, true)} area={false} />
+                <TimeChart label={`Inflow, outflow and net cashflow per day over ${s.days} days`} labels={chart.cash.labels} series={chart.cash.series} fmtX={day} fmtY={(v) => money(v, cur, true)} area />
               </ChartCard>
               <ChartCard title="Income forecast" icon={<IconTrendUp />}>
                 {fc?.ready ? <TimeChart label="Recent income and the next 14 days forecast with an 80 percent band" labels={chart.fc.labels} series={chart.fc.series} band={chart.fc.band} fmtX={day} fmtY={(v) => money(v, cur, true)} />

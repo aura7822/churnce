@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { LiquiditySuite } from "../../types";
 import { Badge, Card, Empty } from "../../components/ui";
-import { ChartCard, TimeChart } from "../../components/charts";
+import { ChartCard, StripChart, TimeChart } from "../../components/charts";
 import { IconChart, IconShieldOff, IconTrendUp } from "../../components/icons";
 import { kes } from "../../services/format";
 import { VERDICT_LABEL, VERDICT_TONE, day } from "./common";
@@ -19,6 +19,12 @@ export function Forecast({ s }: { s: LiquiditySuite }) {
         {f.ready ? <TimeChart label="Projected closing cash with an 80 percent band, plus daily inflow and outflow" labels={chart.labels} series={chart.series} band={chart.band} fmtX={day} fmtY={(v) => kes(v, true)} />
           : <Empty icon={<IconTrendUp />} title="Forecast needs more history">At least three active days of captured transactions are needed before the engine projects cash.</Empty>}
       </ChartCard>
+      {f.ready && f.horizons.length > 0 && (
+        <Card className="strip-card" title="Net by horizon" icon={<IconChart />} sub="Projected net cash for each horizon. Hover or use arrow keys to inspect.">
+          <StripChart label="Projected net cash by forecast horizon" variant="bars" height={96} fmt={(v) => kes(v, true)}
+            items={f.horizons.map((h) => ({ label: `${h.days} days`, value: Math.max(0, h.net), sub: h.net < 0 ? `net ${kes(h.net, true)}` : undefined }))} />
+        </Card>
+      )}
       <Card title="Multi-horizon forecast" icon={<IconChart />} sub="Inflows include invoices falling due; outflows include bills falling due and monthly obligations.">
         {!f.ready ? <Empty icon={<IconChart />} title="Not enough data yet" /> : (
           <div className="table-scroll"><table>

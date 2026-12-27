@@ -151,6 +151,8 @@ ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("finance_txns", "bank", "VARCHAR(40) DEFAULT ''"),
     ("finance_txns", "due_at", "TIMESTAMP NULL"),
     ("chunks", "manual_rank", "DOUBLE PRECISION NULL"),
+    ("chunks", "paused_at", "TIMESTAMP NULL"),
+    ("monitoring_configs", "queue_paused", "BOOLEAN DEFAULT FALSE"),
     ("chunks", "waiting", "BOOLEAN DEFAULT FALSE"),
     ("monitoring_configs", "scheduler", "VARCHAR(20) DEFAULT 'fcfs'"),
     ("monitoring_configs", "queue_slots", "INTEGER DEFAULT 5"),

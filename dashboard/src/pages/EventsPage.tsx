@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api } from "../services/api";
 import { useLiveMessages, useResource } from "../hooks/useLive";
 import { Badge, Card, Empty, ErrorNote, PageHead, SimBadge, Skeleton } from "../components/ui";
@@ -20,7 +20,9 @@ export function EventsPage() {
     timer.current = setTimeout(() => { timer.current = null; res.reload(); }, 600);
   });
 
+  const [all, setAll] = useState(false);
   const rows = res.data?.events ?? [];
+  const shown = all ? rows : rows.slice(0, 10);
   const firstPaint = seen.current.size === 0;
   const fresh = new Set(firstPaint ? [] : rows.filter((e) => !seen.current.has(e.id)).map((e) => e.id));
   rows.forEach((e) => seen.current.add(e.id));
@@ -29,7 +31,7 @@ export function EventsPage() {
     <div className="page">
       <PageHead eyebrow="" title="Live event monitoring" lede="" />
       {res.error && <ErrorNote message={res.error} retry={res.reload} />}
-      <Card title="Incoming events" icon={<IconEvents />} sub={`${rows.length} most recent`}>
+      <Card title="Incoming events" icon={<IconEvents />} sub={`${shown.length} of ${rows.length} most recent`}>
         {!res.data ? <Skeleton rows={6} h={40} /> : rows.length === 0 ? (
           <Empty icon={<IconEvents />} title="No events yet">Event instances display here from connected sites for explicit monitoring</Empty>
         ) : (
@@ -37,7 +39,7 @@ export function EventsPage() {
             <table className="t">
               <thead><tr><th>Time</th><th>Type</th><th>Route</th><th>Journey</th><th>Outcome</th><th className="num">Response</th><th>Session</th><th>Status</th></tr></thead>
               <tbody>
-                {rows.map((e) => (
+                {shown.map((e) => (
                   <tr key={e.id} className={fresh.has(e.id) ? "fresh" : ""}>
                     <td className="mono">{timeOf(e.event_timestamp)}</td>
                     <td>{titleCase(e.event_type)}{e.redactions > 0 && <Badge tone="violet" title="Sensitive values were redacted before storage"> {e.redactions} redacted</Badge>}</td>
@@ -51,6 +53,7 @@ export function EventsPage() {
                 ))}
               </tbody>
             </table>
+            {rows.length > 10 && <button type="button" className="btn btn-ghost btn-sm more-toggle" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer events" : `Show all ${rows.length} events`}</button>}
           </div>
         )}
       </Card>

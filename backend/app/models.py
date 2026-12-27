@@ -119,6 +119,7 @@ class MonitoringConfig(Base):
     contact_frequency_days: Mapped[int] = mapped_column(Integer, default=7)
     brand_tone: Mapped[str] = mapped_column(String(300), default="Warm, concise, benefit-focused")
     scheduler: Mapped[str] = mapped_column(String(20), default="fcfs")  # review-queue algorithm, see chunk_queue.py
+    queue_paused: Mapped[bool] = mapped_column(Boolean, default=False)  # global hold: every review countdown is frozen
     queue_slots: Mapped[int] = mapped_column(Integer, default=5)  # chunks whose countdowns run at the same time
     cta_url: Mapped[str] = mapped_column(String(500), default="https://example.com/shop")
     updated_at: Mapped[datetime] = _ts()
@@ -210,6 +211,7 @@ class Chunk(Base):
     edited_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
     indexed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    paused_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # set while the queue is paused; the countdown is frozen at this instant
     manual_rank: Mapped[float | None] = mapped_column(Float, nullable=True)  # operator drag-and-drop position; beats the algorithm
     waiting: Mapped[bool] = mapped_column(Boolean, default=False)  # queued behind the active slots; countdown not started
 

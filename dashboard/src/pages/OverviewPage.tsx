@@ -11,7 +11,7 @@ import {
   IconActions, IconBug, IconChunks, IconCpu, IconDb, IconEvents, IconIntel, IconMail, IconRocket, IconSearch, IconCart, IconOnboard, IconTimer, IconChart, IconDonut,
 } from "../components/icons";
 import { ago, ms, num } from "../services/format";
-import { ChartCard, Donut, Gauge, HBar, Histogram, Spark, TimeChart } from "../components/charts";
+import { ChartCard, Donut, Gauge, HBar, Histogram, Spark, StripChart, TimeChart } from "../components/charts";
 import { SiteActivityChart } from "../components/SiteActivity";
 import { IconBroadcast, IconCode, IconCoins, IconGlobe } from "../components/icons";
 import { usePoll } from "../hooks/usePoll";
@@ -68,6 +68,11 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
   const online = sites.data?.sites.filter((x) => x.online).length ?? 0;
   const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const last = (a?: number[]) => (a ?? []).slice(-12);
+  const blocks = (vals: number[] | undefined, hrs: string[] | undefined) => {
+    const v = vals ?? [], h = hrs ?? [], out: { label: string; value: number }[] = [];
+    for (let i = Math.max(0, v.length - 24); i < v.length; i += 4) out.push({ label: h[i] ? hourLabel(h[i]) : "", value: v.slice(i, i + 4).reduce((a, b) => a + b, 0) });
+    return out;
+  };
 
   return (
     <div className="page">
@@ -112,6 +117,12 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
             </Card>
           </div>
 
+          {t && (
+            <Card className="strip-card" title="Activity by period" icon={<IconChart />} sub="Events in 4-hour blocks with change on the previous block. Hover or use arrow keys to inspect.">
+              <StripChart label="Events in 4-hour blocks over the last day" items={blocks(t.events, t.hours)} fmt={num} height={96} />
+            </Card>
+          )}
+
           <h2 className="sec-title">Every page at a glance</h2>
           <div className="summary-grid">
             <SummaryCard title="Events" icon={<IconEvents />} href="#/events" value={num(m.events_total)} caption="events captured" tone="a"
@@ -138,7 +149,7 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
 
       <Card className="live-card" title="Live extension activity" icon={<IconBroadcast />} sub="Events received every 15 seconds per site. Click a legend item to hide a line."
         actions={<a href="#/sites" className="btn btn-ghost btn-sm">Sites &amp; roles</a>}>
-        <SiteActivityChart minutes={15} height={170} />
+        <SiteActivityChart minutes={15} height={120} />
       </Card>
 
       {t && m && (
@@ -161,7 +172,7 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
             <p className="hint">No incidents yet. Run a scripted journey or install the extension on an authorised site.</p>
           ) : (
             <div className="stack">
-              {incidents.data.incidents.slice(0, 5).map((i) => (
+              {incidents.data.incidents.slice(0, 3).map((i) => (
                 <div key={i.id} className="incident-item">
                   <div className="row" style={{ justifyContent: "space-between" }}><SeverityBadge s={i.severity} /><StateBadge state={i.status} /></div>
                   <h4>{i.title}</h4>

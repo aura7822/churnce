@@ -67,6 +67,7 @@ export interface Chunk {
   edited: boolean;
   simulated: boolean;
   waiting?: boolean;
+  paused?: boolean;
   pinned?: boolean;
   queue_rank?: number;
   eta_seconds?: number | null;
@@ -75,7 +76,7 @@ export interface Chunk {
 
 export interface QueueAlgorithm { id: string; name: string; short: string; how: string }
 export interface QueueInfo {
-  algorithm: string; slots: number; review_seconds: number; manual_order: boolean;
+  algorithm: string; slots: number; review_seconds: number; manual_order: boolean; paused: boolean;
   algorithms: QueueAlgorithm[]; min_slots: number; max_slots: number;
 }
 

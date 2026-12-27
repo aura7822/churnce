@@ -5,7 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { ringBell, unlockBell } from "../hooks/useBell";
 import { useToast } from "../hooks/useToast";
 import type { Chunk, QueueInfo, Retrieval } from "../types";
-import { Badge, Banner, Button, Card, Dial, Empty, ErrorNote, PageHead, Segmented, SimBadge, Skeleton, StateBadge } from "../components/ui";
+import { Badge, Banner, Button, Card, CopyButton, Dial, Empty, ErrorNote, PageHead, Segmented, SimBadge, Skeleton, StateBadge } from "../components/ui";
 import { IconBell, IconBooks, IconCheck, IconMail, IconChevrons, IconChunks, IconClock, IconGrip, IconEye, IconFile, IconPause, IconPlus, IconRag, IconRedact, IconSave, IconSearch, IconSpark, IconTrash } from "../components/icons";
 import { ago, ms, remainingSeconds, titleCase } from "../services/format";
 
@@ -23,66 +23,51 @@ function tierOf(c: Chunk, seconds: number | null): Tier {
 
 const PRESETS = [10, 30, 60, 120, 300];
 
-/** Queue controls: scheduling algorithm, concurrent slots, default countdown and a bulk timer for every running chunk. */
+/** Queue controls: one algorithm picker that applies on change, global hold, and explicit global time adjustments. */
 function QueuePanel({ q, pendingCount, onChanged }: { q: QueueInfo; pendingCount: number; onChanged: () => void }) {
   const { can } = useAuth();
   const toast = useToast();
-  const [bulk, setBulk] = useState(60);
+  const [bulk, setBulk] = useState(30);
   const [busy, setBusy] = useState<string | null>(null);
-  const [slots, setSlots] = useState(q.slots);
-  const [def, setDef] = useState(q.review_seconds);
-  useEffect(() => setSlots(q.slots), [q.slots]);
-  useEffect(() => setDef(q.review_seconds), [q.review_seconds]);
   const editable = can("chunks:review");
   const cur = q.algorithms.find((a) => a.id === q.algorithm);
   async function run(name: string, fn: () => Promise<unknown>, ok: string) {
     setBusy(name);
     try { await fn(); toast.ok(ok); onChanged(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(null); }
   }
+  const off = !editable || busy !== null;
   return (
-    <section className="qpanel" aria-label="Queue scheduling">
-      <div className="qp-col">
-        <h4 className="row"><IconChunks /> Scheduling algorithm</h4>
-        <div className="algo-grid" role="radiogroup" aria-label="Scheduling algorithm">
-          {q.algorithms.map((a) => (
-            <button key={a.id} type="button" role="radio" aria-checked={a.id === q.algorithm} disabled={!editable || busy !== null}
-              className={`algo ${a.id === q.algorithm ? "on" : ""}`} onClick={() => a.id !== q.algorithm && void run("algo", () => api.setQueueSettings({ algorithm: a.id }), `Now scheduling by ${a.name}.`)}>
-              <b>{a.short}</b><span>{a.name}</span>
-            </button>
-          ))}
-        </div>
-        <p className="hint">{cur?.how} {q.manual_order && <b>Drag order is pinned. <button type="button" className="linkish" onClick={() => void run("free", () => api.setQueueOrder([]), "Order handed back to the algorithm.")}>Release to algorithm</button></b>}</p>
+    <section className={`qpanel ${q.paused ? "is-paused" : ""}`} aria-label="Queue scheduling and timers">
+      <label className="qp-field qp-algo">Algorithm
+        <select value={q.algorithm} disabled={off} aria-describedby="algo-how" onChange={(e) => void run("algo", () => api.setQueueSettings({ algorithm: e.target.value }), `Now scheduling by ${q.algorithms.find((a) => a.id === e.target.value)?.name}.`)}>
+          {q.algorithms.map((a) => <option key={a.id} value={a.id}>{a.short} · {a.name}</option>)}
+        </select>
+      </label>
+      <div className="qp-field">Slots
+        <span className="stepper">
+          <button type="button" disabled={off || q.slots <= q.min_slots} onClick={() => void run("slots", () => api.setQueueSettings({ slots: q.slots - 1 }), `${q.slots - 1} slot(s).`)} aria-label="Fewer slots">−</button>
+          <b>{q.slots}</b>
+          <button type="button" disabled={off || q.slots >= q.max_slots} onClick={() => void run("slots", () => api.setQueueSettings({ slots: q.slots + 1 }), `${q.slots + 1} slot(s).`)} aria-label="More slots">+</button>
+        </span>
       </div>
-      <div className="qp-col">
-        <h4 className="row"><IconClock /> Timers</h4>
-        <label className="qp-field">Review slots running at once
-          <span className="stepper">
-            <button type="button" disabled={!editable || slots <= q.min_slots} onClick={() => { setSlots(slots - 1); void run("slots", () => api.setQueueSettings({ slots: slots - 1 }), `${slots - 1} slot(s).`); }} aria-label="Fewer slots">−</button>
-            <b>{slots}</b>
-            <button type="button" disabled={!editable || slots >= q.max_slots} onClick={() => { setSlots(slots + 1); void run("slots", () => api.setQueueSettings({ slots: slots + 1 }), `${slots + 1} slot(s).`); }} aria-label="More slots">+</button>
-          </span>
-        </label>
-        <label className="qp-field">Default countdown for new chunks
-          <span className="stepper">
-            <input type="number" min={5} max={300} value={def} onChange={(e) => setDef(Number(e.target.value))} aria-label="Default countdown seconds" /><i>s</i>
-            <button type="button" className="mini-go" disabled={!editable || def === q.review_seconds || def < 5 || def > 300} onClick={() => void run("def", () => api.setQueueSettings({ review_seconds: def }), `New chunks now wait ${def}s.`)}>Save</button>
-          </span>
-        </label>
-        <div className="qp-field">All running timers
-          <span className="stepper wide">
-            <input type="number" min={1} max={600} value={bulk} onChange={(e) => setBulk(Number(e.target.value))} aria-label="Bulk seconds" /><i>s</i>
-            <button type="button" className="mini-go" disabled={!editable || busy !== null || pendingCount === 0 || bulk < 5 || bulk > 600} onClick={() => void run("bset", () => api.bulkTimers(bulk, "set"), `All countdowns reset to ${bulk}s.`)}>Set all</button>
-            <button type="button" className="mini-go" disabled={!editable || busy !== null || pendingCount === 0 || bulk < 1 || bulk > 600} onClick={() => void run("badd", () => api.bulkTimers(bulk, "add"), `Added ${bulk}s to every countdown.`)}>Add to all</button>
-          </span>
-        </div>
+      <div className="qp-field qp-global" role="group" aria-label="All timers">
+        <button type="button" className={`mini-go ${q.paused ? "go-resume" : ""}`} disabled={off || pendingCount === 0 && !q.paused} aria-pressed={q.paused}
+          onClick={() => void run("pause", () => (q.paused ? api.resumeChunks() : api.pauseChunks()), q.paused ? "All timers resumed." : "All timers held.")}>{q.paused ? "Resume all" : "Hold all"}</button>
+        <span className="stepper">
+          <button type="button" disabled={off || pendingCount === 0} onClick={() => void run("sub", () => api.bulkTimers(bulk, "sub"), `Took ${bulk}s off every timer.`)} aria-label={`Subtract ${bulk} seconds from all timers`}>−</button>
+          <input type="number" min={1} max={600} value={bulk} onChange={(e) => setBulk(Number(e.target.value))} aria-label="Seconds to adjust all timers by" /><i>s</i>
+          <button type="button" disabled={off || pendingCount === 0} onClick={() => void run("add", () => api.bulkTimers(bulk, "add"), `Added ${bulk}s to every timer.`)} aria-label={`Add ${bulk} seconds to all timers`}>+</button>
+          <button type="button" className="mini-go" disabled={off || pendingCount === 0 || bulk < 5} onClick={() => void run("set", () => api.bulkTimers(bulk, "set"), `All timers set to ${bulk}s.`)}>Set all</button>
+        </span>
       </div>
+      <p id="algo-how" className="hint qp-how">{cur?.how}{q.manual_order && <> <b>Drag order pinned.</b> <button type="button" className="linkish" onClick={() => void run("free", () => api.setQueueOrder([]), "Order handed back to the algorithm.")}>Release</button></>}</p>
     </section>
   );
 }
 
 interface DragApi { dragId: string | null; over: string | null; start: (id: string) => void; enter: (id: string) => void; drop: (id: string) => void; end: () => void }
 
-function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag }: { chunk: Chunk; total: number; tier: Tier; rank: number; onChanged: (opts?: { quiet?: boolean; discarded?: string }) => void; reg: (id: string, el: HTMLElement | null) => void; drag: DragApi }) {
+function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag, algo }: { algo: string; chunk: Chunk; total: number; tier: Tier; rank: number; onChanged: (opts?: { quiet?: boolean; discarded?: string }) => void; reg: (id: string, el: HTMLElement | null) => void; drag: DragApi }) {
   const { can } = useAuth();
   const toast = useToast();
   const now = useServerNow(250);
@@ -91,7 +76,7 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag }: { chunk: C
   const [open, setOpen] = useState(false);
   const editable = can("chunks:review");
   const dirty = draft !== chunk.summary;
-  const seconds = chunk.held ? chunk.seconds_remaining : remainingSeconds(chunk.review_deadline, now);
+  const seconds = chunk.held || chunk.paused ? chunk.seconds_remaining : remainingSeconds(chunk.review_deadline, now);
   const manual = chunk.review_mode === "manual";
   const waiting = !!chunk.waiting;
   const [secs, setSecs] = useState(60);
@@ -111,9 +96,10 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag }: { chunk: C
       onDragOver={(e) => { e.preventDefault(); drag.enter(chunk.id); }} onDrop={(e) => { e.preventDefault(); drag.drop(chunk.id); }} onDragEnd={drag.end}>
       <div className="mini-head">
         {editable && <span className="grip" title="Drag to reorder the queue" aria-hidden="true"><IconGrip /></span>}
-        <Dial seconds={manual || waiting ? null : seconds} total={total} held={chunk.held} waiting={waiting} />
+        <Dial seconds={manual || waiting ? null : seconds} total={total} held={chunk.held || chunk.paused} paused={chunk.paused} waiting={waiting} />
         <div style={{ minWidth: 0 }}>
           <div className="rank">#{rank} · {waiting ? "QUEUED" : TIER_LABEL[tier].toUpperCase()}{chunk.pinned ? " · PINNED" : ""} · v{chunk.version}</div>
+          <span className="algo-tag" title="Scheduling algorithm this chunk follows">{chunk.pinned ? "MANUAL ORDER" : algo}</span>
           <h3>{titleCase(chunk.journey_stage)} · {titleCase(chunk.signal)}</h3>
         </div>
       </div>
@@ -149,7 +135,7 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag }: { chunk: C
         <Button variant="brutal" icon={<IconClock />} busy={busy === "extend"} disabled={!editable || manual || waiting} title={manual ? "Manual chunks have no timer" : waiting ? "Waiting for a free slot" : "Add 30 seconds"}
           onClick={() => act("extend", () => api.extendChunk(chunk.id), "Extended by 30 seconds.")}>+30s</Button>
         <Button variant="brutal" icon={<IconEye />} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Less" : "Edit"}</Button>
-        {!chunk.held && editable && !manual && !waiting && <Button variant="brutal" icon={<IconPause />} onClick={hold}>Hold</Button>}
+        {!chunk.held && !chunk.paused && editable && !manual && !waiting && <Button variant="brutal" icon={<IconPause />} onClick={hold}>Hold</Button>}
         <Button variant="brutal-stop" icon={<IconTrash />} busy={busy === "discard"} disabled={!editable}
           onClick={() => act("discard", () => api.discardChunk(chunk.id), "Discarded. It will never be indexed.", chunk.id)}>Discard</Button>
       </div>
@@ -178,7 +164,7 @@ function Reasoned({ r }: { r: NonNullable<Retrieval["reasoning"]> }) {
       <List title="Still unknown" items={a.unresolved_questions} />
       {r.email_draft && (
         <div className="mail" aria-label="Win-back email draft">
-          <h4 className="row" style={{ fontFamily: "var(--font-body)" }}><IconMail /> Win-back email for this issue · {r.email_draft.generated_by}</h4>
+          <h4 className="row mail-head"><IconMail /> <span>Win-back message for this issue · {r.email_draft.generated_by}</span><span className="spacer" /><CopyButton text={`Subject: ${r.email_draft.subject}\n\n${r.email_draft.body}`} /></h4>
           <div className="subject">{r.email_draft.subject}</div>
           <p>{r.email_draft.body}</p>
           <p className="hint" style={{ fontFamily: "var(--font-body)", marginTop: 10 }}>Preview from these findings. Per-customer versions are created once the issue has a verified fix; open the extension settings, sign in and enable email retrieval to edit and send them.</p>
@@ -341,7 +327,7 @@ export function ChunksPage() {
     return localOrder.flatMap((id) => (by.has(id) ? [by.get(id)!] : []));
   }, [serverOrder, localOrder]);
 
-  const ranked = useMemo(() => pend.map((c) => ({ c, tier: tierOf(c, c.held ? c.seconds_remaining : remainingSeconds(c.review_deadline, now)) })),
+  const ranked = useMemo(() => pend.map((c) => ({ c, tier: tierOf(c, c.held || c.paused ? c.seconds_remaining : remainingSeconds(c.review_deadline, now)) })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [pend, Math.floor(now / 1000)]);
 
@@ -432,7 +418,7 @@ export function ChunksPage() {
               <span>· ordered by the scheduler · drag a card to pin its position</span>
             </div>
             {queue && <QueuePanel q={queue} pendingCount={ranked.filter(({ c }) => !c.waiting && c.review_mode === "auto").length} onChanged={reload} />}
-            <div className="chunk-grid">{ranked.filter(({ c }) => !c.waiting).map(({ c, tier }) => <MiniCard key={c.id} chunk={c} total={total} tier={tier} rank={c.queue_rank ?? 0} onChanged={changed} reg={reg} drag={drag} />)}</div>
+            <div className="chunk-grid">{ranked.filter(({ c }) => !c.waiting).map(({ c, tier }) => <MiniCard key={c.id} chunk={c} total={total} tier={tier} rank={c.queue_rank ?? 0} onChanged={changed} reg={reg} drag={drag} algo={queue?.algorithms.find((a) => a.id === queue.algorithm)?.short ?? "FCFS"} />)}</div>
             {ranked.some(({ c }) => c.waiting) && (
               <>
                 <button type="button" className="expand-q" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>

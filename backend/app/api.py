@@ -81,8 +81,10 @@ def ser_chunk(c: Chunk) -> dict[str, Any]:
     now = utcnow()
     remaining = None
     if c.state == ChunkState.PENDING_REVIEW and c.review_mode == "auto" and c.review_deadline:
-        remaining = max(0.0, round((c.review_deadline - now).total_seconds(), 2))
-        if c.hold_until and c.hold_until > now:
+        remaining = max(0.0, round((c.review_deadline - (c.paused_at or now)).total_seconds(), 2))
+        if c.paused_at:
+            pass
+        elif c.hold_until and c.hold_until > now:
             remaining = max(remaining, round((c.hold_until - now).total_seconds(), 2))
     return {
         "id": c.id, "session_id": c.session_id, "journey_stage": c.journey_stage, "signal": c.signal,
@@ -90,7 +92,7 @@ def ser_chunk(c: Chunk) -> dict[str, Any]:
         "events": c.events, "source_event_ids": c.source_event_ids, "observations": c.observations,
         "sensitivity_status": c.sensitivity_status, "state": c.state, "stage": STAGE_OF_STATE.get(c.state, c.state),
         "version": c.version, "review_mode": c.review_mode, "review_deadline": iso(c.review_deadline),
-        "held": bool(c.hold_until and c.hold_until > now), "seconds_remaining": remaining,
+        "held": bool(c.hold_until and c.hold_until > now), "paused": c.paused_at is not None, "seconds_remaining": remaining,
         "validation_errors": c.validation_errors, "created_at": iso(c.created_at), "updated_at": iso(c.updated_at),
         "approved_by": c.approved_by, "edited_by": c.edited_by, "indexed_at": iso(c.indexed_at),
         "edited": c.summary != c.original_summary, "simulated": c.simulated,
@@ -321,7 +323,7 @@ def pending_chunks(p: Principal = Depends(require("read")), db: Session = Depend
         d["eta_seconds"] = st["eta"].get(c.id)
         out.append(d)
     queue = {
-        "algorithm": st["algorithm"], "slots": st["slots"], "review_seconds": st["review_seconds"], "manual_order": st["manual"],
+        "algorithm": st["algorithm"], "slots": st["slots"], "review_seconds": st["review_seconds"], "manual_order": st["manual"], "paused": st["paused"],
         "algorithms": [dict(a) if isinstance(a, dict) else a.__dict__ for a in chunk_queue.ALGORITHMS],
         "min_slots": chunk_queue.MIN_SLOTS, "max_slots": chunk_queue.MAX_SLOTS,
     }
@@ -344,7 +346,7 @@ class TimerBody(BaseModel):
 
 class BulkTimerBody(BaseModel):
     seconds: int = Field(..., ge=1, le=600)
-    mode: Literal["set", "add"] = "set"
+    mode: Literal["set", "add", "sub"] = "set"
     ids: list[str] | None = None
 
 
@@ -374,6 +376,22 @@ def bulk_chunk_timers(body: BulkTimerBody, p: Principal = Depends(require_unscop
     n = chunk_pipeline.bulk_timer(db, p.org_id, p.actor, body.seconds, body.mode, body.ids)
     db.commit()
     return {"updated": n}
+
+
+@router.post("/chunks/pause")
+def pause_all_chunks(p: Principal = Depends(require_unscoped("chunks:review")), db: Session = Depends(get_db)):
+    """Global hold: freeze every review countdown until resumed."""
+    n = chunk_pipeline.pause_all(db, p.org_id, p.actor)
+    db.commit()
+    return {"paused": n}
+
+
+@router.post("/chunks/resume")
+def resume_all_chunks(p: Principal = Depends(require_unscoped("chunks:review")), db: Session = Depends(get_db)):
+    """Release the global hold; each countdown continues from where it froze."""
+    n = chunk_pipeline.resume_all(db, p.org_id, p.actor)
+    db.commit()
+    return {"resumed": n}
 
 
 @router.post("/chunks/{chunk_id}/timer")

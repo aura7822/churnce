@@ -55,7 +55,7 @@ export function BarChart({ data, label }: { data: Datum[]; label: string }) {
           const h = (d.value / max) * (H - 28 - 22), x = pad + i * bw + bw * 0.16, w = bw * 0.68;
           return (
             <g key={d.label}>
-              <rect className="bar" rx="4" x={x} y={H - 28 - h} width={w} height={Math.max(h, 1)} fill={`url(#${uid}b)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
+              <rect className="bar" x={x} y={H - 28 - h} width={w} height={Math.max(h, 1)} fill={`url(#${uid}b)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
               <text className="val" x={x + w / 2} y={H - 32 - h} textAnchor="middle">{d.value}</text>
               <text x={x + w / 2} y={H - 12} textAnchor="middle">{d.label}</text>
             </g>
@@ -106,8 +106,8 @@ export function HBar({ data, label }: { data: Datum[]; label: string }) {
           return (
             <g key={d.label} transform={`translate(0 ${i * rowH})`}>
               <text x={0} y={14}>{d.label}</text>
-              <rect x={lw} y={5} width={W - lw - 40} height={9} rx="4.5" fill="var(--bg-2)" opacity=".7" />
-              <rect className="hbar" rx="4.5" x={lw} y={5} width={Math.max(w, 2)} height={9} fill={`url(#${uid}h)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
+              <rect x={lw} y={5} width={W - lw - 40} height={9} fill="var(--bg-2)" opacity=".7" />
+              <rect className="hbar" x={lw} y={5} width={Math.max(w, 2)} height={9} fill={`url(#${uid}h)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
               <text className="val" x={W - 34} y={14}>{d.value}</text>
             </g>
           );
@@ -175,7 +175,7 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
           {series.map((s, i) => off.has(s.name) ? null : (
             <g key={s.name} className="tline" style={{ opacity: s.muted ? 0.5 : 1 }}>
               {(area || shown.length <= 2) && !s.values.includes(null) && <path d={`${path(s.values)} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z`} fill={`url(#${uid}g${i})`} />}
-              <path className="glow-line" d={path(s.values)} fill="none" stroke={color(s, i)} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
+              <path className="glow-line draw" pathLength={1} d={path(s.values)} fill="none" stroke={color(s, i)} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
               {live && lastIdx(s.values) >= 0 && <circle cx={x(lastIdx(s.values))} cy={y(s.values[lastIdx(s.values)] ?? 0)} r="4" fill={color(s, i)} stroke="var(--surface)" strokeWidth="2"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite" /></circle>}
               {series.length <= 4 && lastIdx(s.values) >= 0 && <text className="end-label" x={x(lastIdx(s.values)) + 8} y={y(s.values[lastIdx(s.values)] ?? 0) + 4}>{s.name.length > 14 ? `${s.name.slice(0, 13)}…` : s.name}</text>}
             </g>
@@ -213,7 +213,7 @@ export function Spark({ values, tone = "var(--w3-a)" }: { values: number[]; tone
     <svg className="spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       <defs><Grad id={`${uid}s`} color={tone} from={0.4} /></defs>
       <path d={`${d} L${W} ${H} L0 ${H} Z`} fill={`url(#${uid}s)`} />
-      <path d={d} fill="none" stroke={tone} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path className="draw" pathLength={1} d={d} fill="none" stroke={tone} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -230,7 +230,7 @@ export function Histogram({ values, labels, height = 64, label, unit = "" }: { v
         <defs><Grad id={`${uid}a`} color="var(--w3-a)" from={0.9} to={0.25} /><Grad id={`${uid}p`} color="var(--w3-b)" from={1} to={0.4} /></defs>
         {values.map((v, i) => {
           const h = Math.max(2, (v / max) * (height - 4));
-          return <rect key={i} x={i * (bw + pad)} y={height - h} width={bw} height={h} rx={Math.min(3, bw / 2)} fill={`url(#${uid}${i === peak && v > 0 ? "p" : "a"})`} opacity={hover === null || hover === i ? 1 : 0.5} onPointerEnter={() => setHover(i)}><title>{`${labels?.[i] ?? i + 1}: ${v}${unit}`}</title></rect>;
+          return <rect key={i} x={i * (bw + pad)} y={height - h} width={bw} height={h} fill={`url(#${uid}${i === peak && v > 0 ? "p" : "a"})`} opacity={hover === null || hover === i ? 1 : 0.5} onPointerEnter={() => setHover(i)}><title>{`${labels?.[i] ?? i + 1}: ${v}${unit}`}</title></rect>;
         })}
       </svg>
       {labels && labels.length > 1 && <div className="histo-ends"><span>{labels[0]}</span><span>{hover !== null ? <b>{labels[hover]} · {values[hover]}{unit}</b> : ""}</span><span>{labels[labels.length - 1]}</span></div>}
@@ -249,9 +249,65 @@ export function Gauge({ value, label, caption, tone }: { value: number; label: s
       <svg viewBox="0 0 100 58">
         <defs><linearGradient id={`${uid}g`} x1="0" x2="1"><stop offset="0%" stopColor={col} stopOpacity=".55" /><stop offset="100%" stopColor={col} /></linearGradient></defs>
         <path d="M10 50 A40 40 0 0 1 90 50" className="gauge-track" />
-        <path d="M10 50 A40 40 0 0 1 90 50" className="gauge-arc" stroke={`url(#${uid}g)`} strokeDasharray={C} strokeDashoffset={C * (1 - v / 100)} />
+        <path d="M10 50 A40 40 0 0 1 90 50" className="gauge-arc" style={{ ["--full" as string]: C }} stroke={`url(#${uid}g)`} strokeDasharray={C} strokeDashoffset={C * (1 - v / 100)} />
       </svg>
       <div className="gauge-read"><b>{Math.round(v)}</b><small>{caption ?? label}</small></div>
+    </div>
+  );
+}
+
+export interface StripItem { label: string; value: number; delta?: number | null; sub?: string }
+
+/** Analyst strip: one cell per period with its value and change, a continuous gradient area (or columns) behind, and a raised tile for the
+ *  selected period. Hover, focus or arrow keys move the selection; click pins it. */
+export function StripChart({ items, variant = "area", height = 120, fmt = (v: number) => String(Math.round(v)), label, color = "var(--w3-a)", goodWhenUp = true }: {
+  items: StripItem[]; variant?: "area" | "bars"; height?: number; fmt?: (v: number) => string; label: string; color?: string; goodWhenUp?: boolean;
+}) {
+  const uid = useId().replace(/:/g, "");
+  const [sel, setSel] = useState(items.length - 1);
+  const [pinned, setPinned] = useState(false);
+  if (items.length === 0) return null;
+  const n = items.length, max = Math.max(1, ...items.map((i) => i.value)), W = 100 * n, H = 100;
+  const act = Math.min(sel, n - 1);
+  const pts = items.map((it, i) => [(i + 0.5) * 100, H - 8 - (it.value / max) * (H - 24)] as [number, number]);
+  const d = curve([[0, pts[0][1]], ...pts, [W, pts[n - 1][1]]]);
+  const delta = (i: number) => items[i].delta !== undefined ? items[i].delta : i > 0 && items[i - 1].value ? Math.round(((items[i].value - items[i - 1].value) / items[i - 1].value) * 1000) / 10 : null;
+  return (
+    <div className={`strip ${variant}`} role="group" aria-label={label} style={{ height, gridTemplateColumns: `repeat(${n}, 1fr)` }}
+      onPointerLeave={() => { if (!pinned) setSel(n - 1); }}>
+      <svg className="strip-art" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        <defs><Grad id={`${uid}s`} color={color} from={0.55} to={0.08} /></defs>
+        {variant === "area" ? <>
+          <path d={`${d} L${W} ${H} L0 ${H} Z`} fill={`url(#${uid}s)`} className="strip-fill" />
+          <path d={d} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" className="glow-line draw" pathLength={1} />
+        </> : items.map((it, i) => <rect key={i} className="bar" x={i * 100 + 14} width="72" y={H - (it.value / max) * (H - 20)} height={(it.value / max) * (H - 20)} fill={`url(#${uid}s)`} stroke={color} strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      {items.map((it, i) => {
+        const dl = delta(i);
+        const good = dl === null ? null : goodWhenUp ? dl >= 0 : dl <= 0;
+        return (
+          <button key={i} type="button" className={`strip-cell ${i === act ? "on" : ""}`} aria-pressed={i === act && pinned} aria-label={`${it.label}: ${fmt(it.value)}${dl === null ? "" : `, ${dl >= 0 ? "up" : "down"} ${Math.abs(dl)} percent`}`}
+            onPointerEnter={() => { if (!pinned) setSel(i); }} onFocus={() => { if (!pinned) setSel(i); }} onClick={() => { setSel(i); setPinned((p) => (p && i === act ? false : true)); }}>
+            <small>{it.label}</small>
+            <b>{fmt(it.value)}</b>
+            {dl !== null && <em className={good ? "up" : "down"}>{dl >= 0 ? "▲" : "▼"} {Math.abs(dl)}%</em>}
+            {i === act && it.sub && <span className="strip-sub">{it.sub}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Bullet bar: a value against its target and an optional ceiling, with the gap spelled out. */
+export function Bullet({ label, value, target, max = 100, unit = "%", note }: { label: string; value: number; target?: number; max?: number; unit?: string; note?: string }) {
+  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+  const met = target === undefined || value >= target;
+  return (
+    <div className="bullet" role="img" aria-label={`${label}: ${value}${unit}${target === undefined ? "" : `, target ${target}${unit}`}`}>
+      <div className="bullet-top"><span>{label}</span><b className={met ? "up" : "down"}>{value}{unit}</b></div>
+      <div className="bullet-track"><i className="bullet-bar" style={{ width: pct(value) }} />{target !== undefined && <u className="bullet-target" style={{ left: pct(target) }} title={`Target ${target}${unit}`} />}</div>
+      {(note || target !== undefined) && <small>{note ?? (met ? `Meets the ${target}${unit} target` : `${(target! - value).toFixed(1)}${unit === "%" ? " pts" : unit} below the ${target}${unit} target`)}</small>}
     </div>
   );
 }

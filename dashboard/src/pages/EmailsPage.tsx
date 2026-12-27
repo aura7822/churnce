@@ -4,7 +4,7 @@ import { useResource } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import type { Email } from "../types";
-import { Badge, Banner, Button, Card, Empty, ErrorNote, PageHead, PolicyChecks, Skeleton, StateBadge, Toggle } from "../components/ui";
+import { Badge, Banner, Button, Card, CopyButton, Empty, ErrorNote, PageHead, PolicyChecks, Skeleton, StateBadge, Toggle } from "../components/ui";
 import { IconCheck, IconClock, IconMail, IconSave, IconSend, IconX } from "../components/icons";
 import { ago, dateTimeOf, num } from "../services/format";
 
@@ -41,6 +41,7 @@ function DraftCard({ e, onChanged, canAct }: { e: Email; onChanged: () => void; 
         <span className="chip-address">{e.customer_ref ?? "customer"}</span>
         <span className="hint mono">{e.recipient ?? "address on file"}</span>
         <span className="spacer" />
+        <CopyButton text={`Subject: ${subject}\n\n${body}`} />
         <StateBadge state={e.status} />
         {e.holdout && <Badge tone="blue">Holdout</Badge>}
       </header>

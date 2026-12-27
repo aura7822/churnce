@@ -1,35 +1,36 @@
 import { useEffect, useState } from "react";
 
-const STEPS: [number, string][] = [
-  [200, "Loading metrics"],
-  [1000, "Pulling server resources"],
-  [1800, "Checking backend status"],
-  [2500, "Verifying database connection"],
-  [3200, "Syncing review queue and RAG window"],
-  [3900, "Opening realtime channel"],
-  [4600, "Thanks for waiting."],
-];
-const TOTAL_MS = 5200;
+const TOTAL_MS = 3200;
 
-/** Shown for about five seconds after a successful sign-in. The messages are a scripted progress narrative;
- *  the dashboard fetches its real data once it opens. */
+/** Shown after sign-in: a skeleton of the dashboard itself (sidebar, header, KPI tiles, charts) under a top progress bar.
+ *  The bar advances on a fixed schedule; the real data is fetched by the pages once they mount. */
 export function Boot({ onDone }: { onDone: () => void }) {
-  const [shown, setShown] = useState(0);
+  const [pct, setPct] = useState(4);
   useEffect(() => {
-    const timers = STEPS.map(([at], i) => setTimeout(() => setShown(i + 1), at));
-    const done = setTimeout(onDone, TOTAL_MS);
-    return () => { timers.forEach(clearTimeout); clearTimeout(done); };
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / TOTAL_MS);
+      setPct(Math.round(4 + (1 - Math.pow(1 - p, 2.2)) * 96));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const done = setTimeout(onDone, TOTAL_MS + 150);
+    return () => { cancelAnimationFrame(raf); clearTimeout(done); };
   }, [onDone]);
-  const finished = shown === STEPS.length;
+  const bars = [38, 62, 45, 80, 52, 70, 34, 88, 58, 74, 48, 66];
   return (
-    <div className="boot" role="status" aria-live="polite">
-      <div className="boot-card">
-        <div className="script-title">Lifecycle Marketing Agent</div>
-        <h1>Loading dashboard{finished ? "" : <span className="boot-dots" />}</h1>
-        <div className="boot-bar" aria-hidden="true"><i style={{ width: `${Math.round((shown / STEPS.length) * 100)}%` }} /></div>
-        <ul className="boot-log">
-          {STEPS.slice(0, shown).map(([, text], i) => <li key={text} className={i === STEPS.length - 1 ? "last" : ""}>{text}{i === STEPS.length - 1 ? "" : "…"}</li>)}
-        </ul>
+    <div className="boot-skel" role="status" aria-live="polite" aria-label={`Loading dashboard, ${pct}%`}>
+      <div className="top-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
+      <aside className="bs-side" aria-hidden="true">
+        <i className="skel bs-logo" />
+        {Array.from({ length: 8 }, (_, i) => <i key={i} className="skel bs-nav" style={{ width: `${70 + ((i * 13) % 24)}%` }} />)}
+      </aside>
+      <div className="bs-main" aria-hidden="true">
+        <div className="bs-head"><i className="skel" style={{ width: 220, height: 28 }} /><i className="skel" style={{ width: 120, height: 28, marginLeft: "auto" }} /></div>
+        <div className="bs-kpis">{Array.from({ length: 6 }, (_, i) => <div key={i} className="skel bs-kpi"><i /><b /></div>)}</div>
+        <div className="bs-band"><div className="skel bs-chart"><div className="bs-cols">{bars.map((h, i) => <i key={i} style={{ height: `${h}%`, animationDelay: `${i * 70}ms` }} />)}</div></div><div className="skel bs-chart"><span className="bs-ring" /></div></div>
+        <div className="bs-cards">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skel bs-card" />)}</div>
       </div>
     </div>
   );

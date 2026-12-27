@@ -66,7 +66,7 @@ function GraphView({ g }: { g: CodeInsights["graph"] }) {
     <svg className="graph-view" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Dependency neighbourhood of the most likely file">
       {g.edges.map(([a, b], i) => { const pa = pos.get(a), pb = pos.get(b); if (!pa || !pb) return null; const x1 = pa[0] + W, y1 = pa[1] + H / 2, x2 = pb[0], y2 = pb[1] + H / 2; const forward = x2 >= x1; return <path key={i} d={forward ? `M${x1} ${y1} C${x1 + 30} ${y1} ${x2 - 30} ${y2} ${x2} ${y2}` : `M${pa[0]} ${y1} C${pa[0] - 30} ${y1} ${pb[0] + W + 30} ${y2} ${pb[0] + W} ${y2}`} fill="none" stroke="var(--line-strong)" strokeWidth="1.2" />; })}
       {[...pos].map(([id, [x, y]]) => (
-        <g key={id} transform={`translate(${x} ${y})`}><rect width={W} height={H} rx="7" fill="var(--surface)" stroke={color(role.get(id) ?? "")} strokeWidth="1.6" /><text x="8" y="14" fontSize="10">{short(id)}</text></g>
+        <g key={id} transform={`translate(${x} ${y})`}><rect width={W} height={H} fill="var(--surface)" stroke={color(role.get(id) ?? "")} strokeWidth="1.6" /><text x="8" y="14" fontSize="10">{short(id)}</text></g>
       ))}
     </svg>
   );
