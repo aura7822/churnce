@@ -11,7 +11,7 @@ import {
   IconActions, IconBug, IconChunks, IconCpu, IconDb, IconEvents, IconIntel, IconMail, IconRocket, IconSearch, IconCart, IconOnboard, IconTimer, IconChart, IconDonut,
 } from "../components/icons";
 import { ago, ms, num } from "../services/format";
-import { ChartCard, Gauge, HBar, Histogram, Spark, SlantBars, StageRings, StripChart, TimeChart } from "../components/charts";
+import { ChartCard, Gauge, Histogram, Spark, SlantBars, StageRings, StripChart, TimeChart } from "../components/charts";
 import { SiteActivityChart } from "../components/SiteActivity";
 import { IconBroadcast, IconCode, IconCoins, IconGlobe } from "../components/icons";
 import { usePoll } from "../hooks/usePoll";
