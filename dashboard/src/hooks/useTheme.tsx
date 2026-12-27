@@ -4,13 +4,13 @@ export type Mode = "light" | "dark" | "neutral" | "lofi";
 const KEY = "churnce.theme";
 
 interface Ctx { mode: Mode; flip: () => void }
-const ThemeCtx = createContext<Ctx>({ mode: "light", flip: () => undefined });
+const ThemeCtx = createContext<Ctx>({ mode: "lofi", flip: () => undefined });
 
 function initial(): Mode {
   try {
     const saved = localStorage.getItem(KEY);
-    return saved === "dark" || saved === "neutral" || saved === "lofi" || saved === "light" ? saved : "light";
-  } catch { return "light"; }
+    return saved === "dark" || saved === "neutral" || saved === "lofi" || saved === "light" ? saved : "lofi";
+  } catch { return "lofi"; }
 }
 
 /** The theme only changes when the person presses the toggle. The choice is remembered per browser. */
