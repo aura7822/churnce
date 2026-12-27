@@ -4,25 +4,85 @@ import { useResource, useServerNow } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
 import { ringBell, unlockBell } from "../hooks/useBell";
 import { useToast } from "../hooks/useToast";
-import type { Chunk, Retrieval } from "../types";
+import type { Chunk, QueueInfo, Retrieval } from "../types";
 import { Badge, Banner, Button, Card, Dial, Empty, ErrorNote, PageHead, Segmented, SimBadge, Skeleton, StateBadge } from "../components/ui";
-import { IconBell, IconBooks, IconCheck, IconMail, IconChevrons, IconChunks, IconClock, IconEye, IconFile, IconPause, IconPlus, IconRag, IconRedact, IconSave, IconSearch, IconSpark, IconTrash } from "../components/icons";
+import { IconBell, IconBooks, IconCheck, IconMail, IconChevrons, IconChunks, IconClock, IconGrip, IconEye, IconFile, IconPause, IconPlus, IconRag, IconRedact, IconSave, IconSearch, IconSpark, IconTrash } from "../components/icons";
 import { ago, ms, remainingSeconds, titleCase } from "../services/format";
 
 type Filter = "pending" | "all" | "indexed" | "closed";
 type Tier = 0 | 1 | 2 | 3;
-const MAX_VISIBLE = 5; // injectable cards shown at once; the rest stay queued behind them
 const TIER_LABEL: Record<Tier, string> = { 0: "Flagged", 1: "High", 2: "Medium", 3: "Low" };
 
-/** Priority: flagged chunks need a human first; then chunks about to expire; then running timers; manual/held last. */
+/** Display tier. Order itself comes from the backend scheduler; the tier only colours the card. */
 function tierOf(c: Chunk, seconds: number | null): Tier {
   if (c.sensitivity_status === "flagged") return 0;
-  if (c.review_mode === "auto" && !c.held && seconds !== null && seconds <= 10) return 1;
-  if (c.review_mode === "auto" && !c.held) return 2;
+  if (c.review_mode === "auto" && !c.held && !c.waiting && seconds !== null && seconds <= 10) return 1;
+  if (c.review_mode === "auto" && !c.held && !c.waiting) return 2;
   return 3;
 }
 
-function MiniCard({ chunk, total, tier, rank, onChanged, reg }: { chunk: Chunk; total: number; tier: Tier; rank: number; onChanged: (opts?: { quiet?: boolean; discarded?: string }) => void; reg: (id: string, el: HTMLElement | null) => void }) {
+const PRESETS = [10, 30, 60, 120, 300];
+
+/** Queue controls: scheduling algorithm, concurrent slots, default countdown and a bulk timer for every running chunk. */
+function QueuePanel({ q, pendingCount, onChanged }: { q: QueueInfo; pendingCount: number; onChanged: () => void }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [bulk, setBulk] = useState(60);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [slots, setSlots] = useState(q.slots);
+  const [def, setDef] = useState(q.review_seconds);
+  useEffect(() => setSlots(q.slots), [q.slots]);
+  useEffect(() => setDef(q.review_seconds), [q.review_seconds]);
+  const editable = can("chunks:review");
+  const cur = q.algorithms.find((a) => a.id === q.algorithm);
+  async function run(name: string, fn: () => Promise<unknown>, ok: string) {
+    setBusy(name);
+    try { await fn(); toast.ok(ok); onChanged(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(null); }
+  }
+  return (
+    <section className="qpanel" aria-label="Queue scheduling">
+      <div className="qp-col">
+        <h4 className="row"><IconChunks /> Scheduling algorithm</h4>
+        <div className="algo-grid" role="radiogroup" aria-label="Scheduling algorithm">
+          {q.algorithms.map((a) => (
+            <button key={a.id} type="button" role="radio" aria-checked={a.id === q.algorithm} disabled={!editable || busy !== null}
+              className={`algo ${a.id === q.algorithm ? "on" : ""}`} onClick={() => a.id !== q.algorithm && void run("algo", () => api.setQueueSettings({ algorithm: a.id }), `Now scheduling by ${a.name}.`)}>
+              <b>{a.short}</b><span>{a.name}</span>
+            </button>
+          ))}
+        </div>
+        <p className="hint">{cur?.how} {q.manual_order && <b>Drag order is pinned. <button type="button" className="linkish" onClick={() => void run("free", () => api.setQueueOrder([]), "Order handed back to the algorithm.")}>Release to algorithm</button></b>}</p>
+      </div>
+      <div className="qp-col">
+        <h4 className="row"><IconClock /> Timers</h4>
+        <label className="qp-field">Review slots running at once
+          <span className="stepper">
+            <button type="button" disabled={!editable || slots <= q.min_slots} onClick={() => { setSlots(slots - 1); void run("slots", () => api.setQueueSettings({ slots: slots - 1 }), `${slots - 1} slot(s).`); }} aria-label="Fewer slots">−</button>
+            <b>{slots}</b>
+            <button type="button" disabled={!editable || slots >= q.max_slots} onClick={() => { setSlots(slots + 1); void run("slots", () => api.setQueueSettings({ slots: slots + 1 }), `${slots + 1} slot(s).`); }} aria-label="More slots">+</button>
+          </span>
+        </label>
+        <label className="qp-field">Default countdown for new chunks
+          <span className="stepper">
+            <input type="number" min={5} max={300} value={def} onChange={(e) => setDef(Number(e.target.value))} aria-label="Default countdown seconds" /><i>s</i>
+            <button type="button" className="mini-go" disabled={!editable || def === q.review_seconds || def < 5 || def > 300} onClick={() => void run("def", () => api.setQueueSettings({ review_seconds: def }), `New chunks now wait ${def}s.`)}>Save</button>
+          </span>
+        </label>
+        <div className="qp-field">All running timers
+          <span className="stepper wide">
+            <input type="number" min={1} max={600} value={bulk} onChange={(e) => setBulk(Number(e.target.value))} aria-label="Bulk seconds" /><i>s</i>
+            <button type="button" className="mini-go" disabled={!editable || busy !== null || pendingCount === 0 || bulk < 5 || bulk > 600} onClick={() => void run("bset", () => api.bulkTimers(bulk, "set"), `All countdowns reset to ${bulk}s.`)}>Set all</button>
+            <button type="button" className="mini-go" disabled={!editable || busy !== null || pendingCount === 0 || bulk < 1 || bulk > 600} onClick={() => void run("badd", () => api.bulkTimers(bulk, "add"), `Added ${bulk}s to every countdown.`)}>Add to all</button>
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface DragApi { dragId: string | null; over: string | null; start: (id: string) => void; enter: (id: string) => void; drop: (id: string) => void; end: () => void }
+
+function MiniCard({ chunk, total, tier, rank, onChanged, reg, drag }: { chunk: Chunk; total: number; tier: Tier; rank: number; onChanged: (opts?: { quiet?: boolean; discarded?: string }) => void; reg: (id: string, el: HTMLElement | null) => void; drag: DragApi }) {
   const { can } = useAuth();
   const toast = useToast();
   const now = useServerNow(250);
@@ -33,6 +93,8 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg }: { chunk: Chunk; 
   const dirty = draft !== chunk.summary;
   const seconds = chunk.held ? chunk.seconds_remaining : remainingSeconds(chunk.review_deadline, now);
   const manual = chunk.review_mode === "manual";
+  const waiting = !!chunk.waiting;
+  const [secs, setSecs] = useState(60);
 
   useEffect(() => { setDraft(chunk.summary); }, [chunk.version, chunk.summary]);
 
@@ -44,11 +106,14 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg }: { chunk: Chunk; 
   const obs = Object.entries(chunk.observations).filter(([, v]) => v !== null && v !== "");
 
   return (
-    <article ref={(el) => reg(chunk.id, el)} className={`mini p${tier} ${open ? "open" : ""}`} aria-label={`Chunk ${chunk.id}, ${TIER_LABEL[tier]} priority`}>
+    <article ref={(el) => reg(chunk.id, el)} className={`mini p${tier} ${open ? "open" : ""} ${waiting ? "waiting" : ""} ${drag.dragId === chunk.id ? "dragging" : ""} ${drag.over === chunk.id && drag.dragId !== chunk.id ? "drop-target" : ""}`} aria-label={`Chunk ${chunk.id}, ${TIER_LABEL[tier]} priority`}
+      draggable={editable} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", chunk.id); drag.start(chunk.id); }}
+      onDragOver={(e) => { e.preventDefault(); drag.enter(chunk.id); }} onDrop={(e) => { e.preventDefault(); drag.drop(chunk.id); }} onDragEnd={drag.end}>
       <div className="mini-head">
-        <Dial seconds={manual ? null : seconds} total={total} held={chunk.held} />
+        {editable && <span className="grip" title="Drag to reorder the queue" aria-hidden="true"><IconGrip /></span>}
+        <Dial seconds={manual || waiting ? null : seconds} total={total} held={chunk.held} waiting={waiting} />
         <div style={{ minWidth: 0 }}>
-          <div className="rank">#{rank} · {TIER_LABEL[tier].toUpperCase()} · v{chunk.version}</div>
+          <div className="rank">#{rank} · {waiting ? "QUEUED" : TIER_LABEL[tier].toUpperCase()}{chunk.pinned ? " · PINNED" : ""} · v{chunk.version}</div>
           <h3>{titleCase(chunk.journey_stage)} · {titleCase(chunk.signal)}</h3>
         </div>
       </div>
@@ -71,13 +136,20 @@ function MiniCard({ chunk, total, tier, rank, onChanged, reg }: { chunk: Chunk; 
         </div>
       )}
 
+      {!manual && !waiting && editable && (
+        <div className="timer-set" aria-label="Set this chunk's countdown">
+          {PRESETS.map((s) => <button key={s} type="button" className={secs === s ? "on" : ""} onClick={() => setSecs(s)}>{s >= 60 ? `${s / 60}m` : `${s}s`}</button>)}
+          <input type="number" min={5} max={600} value={secs} onChange={(e) => setSecs(Number(e.target.value))} aria-label="Seconds" />
+          <button type="button" className="go" disabled={busy === "timer" || secs < 5 || secs > 600} onClick={() => act("timer", () => api.setChunkTimer(chunk.id, secs), `Countdown set to ${secs}s.`)}>Set</button>
+        </div>
+      )}
       <div className="mini-actions">
         <Button variant="brutal-go" icon={<IconCheck />} busy={busy === "inject"} disabled={!editable || dirty} title={dirty ? "Save your edit first" : "Send to the RAG window now"}
           onClick={() => act("inject", () => api.approveChunk(chunk.id, chunk.version), "Injecting into the RAG window.")}>Inject now</Button>
-        <Button variant="brutal" icon={<IconClock />} busy={busy === "extend"} disabled={!editable || manual} title={manual ? "Manual chunks have no timer" : "Add 30 seconds"}
+        <Button variant="brutal" icon={<IconClock />} busy={busy === "extend"} disabled={!editable || manual || waiting} title={manual ? "Manual chunks have no timer" : waiting ? "Waiting for a free slot" : "Add 30 seconds"}
           onClick={() => act("extend", () => api.extendChunk(chunk.id), "Extended by 30 seconds.")}>+30s</Button>
         <Button variant="brutal" icon={<IconEye />} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Less" : "Edit"}</Button>
-        {!chunk.held && editable && !manual && <Button variant="brutal" icon={<IconPause />} onClick={hold}>Hold</Button>}
+        {!chunk.held && editable && !manual && !waiting && <Button variant="brutal" icon={<IconPause />} onClick={hold}>Hold</Button>}
         <Button variant="brutal-stop" icon={<IconTrash />} busy={busy === "discard"} disabled={!editable}
           onClick={() => act("discard", () => api.discardChunk(chunk.id), "Discarded. It will never be indexed.", chunk.id)}>Discard</Button>
       </div>
@@ -254,14 +326,37 @@ export function ChunksPage() {
   const { me } = useAuth();
   const scoped = !!me?.scope;
   const cfg = useResource(() => (scoped ? Promise.resolve(null) : api.config()), ["config"]);
-  const total = (cfg.data as { review_seconds?: number } | null)?.review_seconds ?? 30;
-  const pend = pending.data?.chunks ?? [];
+  const queue = pending.data?.queue;
+  const total = queue?.review_seconds ?? (cfg.data as { review_seconds?: number } | null)?.review_seconds ?? 30;
+  const serverOrder = pending.data?.chunks ?? [];
+  const [localOrder, setLocalOrder] = useState<string[] | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const toast = useToast();
+  useEffect(() => setLocalOrder(null), [pending.data]);
+  const pend = useMemo(() => {
+    if (!localOrder) return serverOrder;
+    const by = new Map(serverOrder.map((c) => [c.id, c]));
+    return localOrder.flatMap((id) => (by.has(id) ? [by.get(id)!] : []));
+  }, [serverOrder, localOrder]);
 
-  const ranked = useMemo(() => pend
-    .map((c) => ({ c, tier: tierOf(c, c.held ? c.seconds_remaining : remainingSeconds(c.review_deadline, now)) }))
-    .sort((a, b) => a.tier - b.tier || (a.c.review_deadline ?? "9").localeCompare(b.c.review_deadline ?? "9") || a.c.created_at.localeCompare(b.c.created_at)),
+  const ranked = useMemo(() => pend.map((c) => ({ c, tier: tierOf(c, c.held ? c.seconds_remaining : remainingSeconds(c.review_deadline, now)) })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [pend, Math.floor(now / 1000)]);
+
+  const drag: DragApi = {
+    dragId, over, start: setDragId, enter: setOver, end: () => { setDragId(null); setOver(null); },
+    drop: (targetId) => {
+      const from = dragId; setDragId(null); setOver(null);
+      if (!from || from === targetId) return;
+      const ids = pend.map((c) => c.id);
+      ids.splice(ids.indexOf(from), 1);
+      ids.splice(ids.indexOf(targetId), 0, from);
+      setLocalOrder(ids);
+      api.setQueueOrder(ids).then(() => { toast.ok("Queue order pinned."); pending.reload(); }).catch((e: Error) => { toast.err(e.message); setLocalOrder(null); pending.reload(); });
+    },
+  };
 
   const rows = (all.data?.chunks ?? []).filter((c) => filter === "indexed" ? ["INDEXED", "AVAILABLE_FOR_RETRIEVAL"].includes(c.state) : filter === "closed" ? ["REJECTED", "DISCARDED"].includes(c.state) : true);
   const feed = (all.data?.chunks ?? []).filter((c) => c.state in STEP).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 8);
@@ -318,7 +413,7 @@ export function ChunksPage() {
   return (
     <div className="page">
       <PageHead eyebrow="" title="Chunks lab & RAG Engine"
-        lede="🛈 NOTE: Chunks obey the FCFS Algorithm, unless interrupted"
+        lede={`Chunks are scheduled by ${queue?.algorithms.find((a) => a.id === queue.algorithm)?.name ?? "First come, first served"}. Flagged chunks always wait for a human, and a drag order overrides the algorithm.`}
         />
 
       <Segmented<Filter> value={filter} onChange={setFilter} options={[
@@ -334,10 +429,31 @@ export function ChunksPage() {
           <>
             <div className="priority-legend" aria-label="Priority legend">
               {([0, 1, 2, 3] as Tier[]).map((t) => <span key={t}><i style={{ background: t === 0 ? "var(--wine)" : t === 1 ? "var(--red)" : t === 2 ? "var(--amber)" : "var(--sage-lo)" }} />{TIER_LABEL[t]}</span>)}
-              <span>· sorted by priority, then by time left</span>
+              <span>· ordered by the scheduler · drag a card to pin its position</span>
             </div>
-            <div className="chunk-grid">{ranked.slice(0, MAX_VISIBLE).map(({ c, tier }, i) => <MiniCard key={c.id} chunk={c} total={total} tier={tier} rank={i + 1} onChanged={changed} reg={reg} />)}</div>
-            {ranked.length > MAX_VISIBLE && <p className="hint">+{ranked.length - MAX_VISIBLE} more queued behind these five. They move up as cards are injected or discarded.</p>}
+            {queue && <QueuePanel q={queue} pendingCount={ranked.filter(({ c }) => !c.waiting && c.review_mode === "auto").length} onChanged={reload} />}
+            <div className="chunk-grid">{ranked.filter(({ c }) => !c.waiting).map(({ c, tier }) => <MiniCard key={c.id} chunk={c} total={total} tier={tier} rank={c.queue_rank ?? 0} onChanged={changed} reg={reg} drag={drag} />)}</div>
+            {ranked.some(({ c }) => c.waiting) && (
+              <>
+                <button type="button" className="expand-q" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                  {expanded ? "Collapse queue" : `Expand queue · ${ranked.filter(({ c }) => c.waiting).length} waiting`}
+                </button>
+                {expanded && (
+                  <ol className="queue-list" aria-label="Chunks waiting for a review slot">
+                    {ranked.filter(({ c }) => c.waiting).map(({ c }) => (
+                      <li key={c.id} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", c.id); drag.start(c.id); }} onDragOver={(e) => { e.preventDefault(); drag.enter(c.id); }} onDrop={(e) => { e.preventDefault(); drag.drop(c.id); }} onDragEnd={drag.end}
+                        className={`${drag.dragId === c.id ? "dragging" : ""} ${drag.over === c.id && drag.dragId !== c.id ? "drop-target" : ""}`}>
+                        <span className="grip" aria-hidden="true"><IconGrip /></span>
+                        <b>#{c.queue_rank}</b>
+                        <span className="qtitle">{titleCase(c.journey_stage)} · {titleCase(c.signal)}<small>{c.summary.slice(0, 110)}</small></span>
+                        <Dial seconds={null} total={total} waiting />
+                        {c.eta_seconds != null && <span className="eta">starts in ~{Math.ceil(c.eta_seconds)}s</span>}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </>
+            )}
           </>
         )
       ) : (

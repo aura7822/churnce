@@ -2,7 +2,7 @@ import type { CodeAnalysis, CodeProject, ReportedBug, WeeklyReport } from "../ty
 import { siteView } from "./siteView";
 import type {
   LogsResponse,
-  Action, AuditRow, Chunk, Collection, Config, Customer, Email, EventRow, Incident, IncidentDetail, LoginResult, Me,
+  Action, AuditRow, Chunk, QueueInfo, Collection, Config, Customer, Email, EventRow, Incident, IncidentDetail, LoginResult, Me,
   Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
 } from "../types";
 
@@ -80,7 +80,11 @@ export const api = {
   metrics: () => get<Metrics>("/metrics"),
   events: (limit = 150) => get<{ events: EventRow[] }>(`/events?limit=${limit}`),
   chunks: (state?: string, limit = 100) => get<{ chunks: Chunk[]; server_time: string }>(`/chunks?limit=${limit}${state ? `&state=${state}` : ""}`),
-  pendingChunks: () => get<{ chunks: Chunk[]; server_time: string }>("/chunks/pending"),
+  pendingChunks: () => get<{ chunks: Chunk[]; queue: QueueInfo; server_time: string }>("/chunks/pending"),
+  setQueueSettings: (b: { algorithm?: string; slots?: number; review_seconds?: number }) => put<{ algorithm: string; slots: number; review_seconds: number }>("/chunks/queue/settings", b),
+  setQueueOrder: (ids: string[]) => put<{ pinned: number }>("/chunks/queue/order", { ids }),
+  setChunkTimer: (id: string, seconds: number) => post<Chunk>(`/chunks/${id}/timer`, { seconds }),
+  bulkTimers: (seconds: number, mode: "set" | "add") => post<{ updated: number }>("/chunks/timers", { seconds, mode }),
   chunk: (id: string) => get<Chunk>(`/chunks/${id}`),
   editChunk: (id: string, version: number, summary: string) => patch<Chunk>(`/chunks/${id}`, { version, summary }),
   holdChunk: (id: string) => post<Chunk>(`/chunks/${id}/hold`),

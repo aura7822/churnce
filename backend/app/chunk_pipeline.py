@@ -13,6 +13,7 @@ from typing import Iterable
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from . import chunk_queue as cq
 from .audit import audit
 from .config import get_settings
 from .database import notify
@@ -93,6 +94,8 @@ def extend(db: Session, org_id: str, chunk_id: str, actor: str, seconds: int = E
     chunk = _get(db, chunk_id, org_id)
     if chunk.state != ChunkState.PENDING_REVIEW:
         raise PipelineError(f"Chunk is {chunk.state}; only chunks pending review can be extended")
+    if chunk.waiting:
+        raise PipelineError("This chunk is waiting for a free review slot; its countdown has not started")
     if chunk.review_mode == "manual" or chunk.review_deadline is None:
         raise PipelineError("This chunk is in manual review and has no countdown to extend")
     now = utcnow()
@@ -187,6 +190,174 @@ def edit(db: Session, org_id: str, chunk_id: str, actor: str, version: int, summ
         },
     )
     return chunk
+
+
+# ── Review queue: scheduling, slots, timers ───────────────────────────────────
+MIN_TIMER_SECONDS = 5
+
+
+def _cfg(db: Session, org_id: str) -> MonitoringConfig | None:
+    return db.scalar(select(MonitoringConfig).where(MonitoringConfig.org_id == org_id))
+
+
+def queue_settings(db: Session, org_id: str) -> dict:
+    cfg = _cfg(db, org_id)
+    return {
+        "algorithm": cq.normalise_algorithm(getattr(cfg, "scheduler", None)),
+        "slots": max(cq.MIN_SLOTS, min(cq.MAX_SLOTS, int(getattr(cfg, "queue_slots", None) or cq.DEFAULT_SLOTS))),
+        "review_seconds": (cfg.review_seconds if cfg else None) or settings.review_seconds,
+    }
+
+
+def _qitem(c: Chunk) -> cq.QItem:
+    rejected = c.state == ChunkState.REJECTED  # failed validation: needs a human, never has a clock
+    return cq.QItem(
+        id=c.id, session_id=c.session_id, created_at=c.created_at, deadline=c.review_deadline,
+        flagged=c.sensitivity_status == "flagged" or rejected, manual_review=c.review_mode == "manual" or rejected,
+        signal=c.signal or "", events=len(c.events or []) or 1, manual_rank=c.manual_rank,
+    )
+
+
+def pending_rows(db: Session, org_id: str, site_session_ids: Iterable[str] | None = None) -> list[Chunk]:
+    q = select(Chunk).where(Chunk.org_id == org_id, Chunk.state.in_([ChunkState.PENDING_REVIEW, ChunkState.REJECTED]))
+    if site_session_ids is not None:
+        q = q.where(Chunk.session_id.in_(list(site_session_ids)))
+    return list(db.scalars(q.limit(500)).all())
+
+
+def ranked_queue(db: Session, org_id: str, rows: list[Chunk] | None = None) -> tuple[list[Chunk], dict]:
+    """Queue order for the pending chunks plus the settings and per-chunk extras the dashboard shows."""
+    st = queue_settings(db, org_id)
+    rows = pending_rows(db, org_id) if rows is None else rows
+    now = utcnow()
+    ranked = cq.rank([_qitem(c) for c in rows], st["algorithm"], now)
+    by_id = {c.id: c for c in rows}
+    eta = cq.eta_seconds(ranked, st["slots"], st["review_seconds"])
+    st = {**st, "eta": eta, "manual": any(c.manual_rank is not None for c in rows)}
+    return [by_id[i.id] for i in ranked], st
+
+
+def rebalance(db: Session, org_id: str) -> None:
+    """Keep exactly ``slots`` countdowns running. Chunks beyond the slots wait with no deadline; a chunk promoted
+    out of the waiting line gets a fresh full countdown, so the timer an operator sees is always one that is really running."""
+    rows = pending_rows(db, org_id)
+    if not rows:
+        return
+    st = queue_settings(db, org_id)
+    now = utcnow()
+    ranked = cq.rank([_qitem(c) for c in rows], st["algorithm"], now)
+    _, waiting = cq.split_active(ranked, st["slots"])
+    wait_ids = set(waiting)
+    for c in rows:
+        if c.id in wait_ids:
+            if not c.waiting or c.review_deadline is not None:
+                c.waiting, c.review_deadline = True, None
+        elif c.waiting:
+            c.waiting, c.hold_until = False, None
+            c.review_deadline = now + timedelta(seconds=st["review_seconds"])
+
+
+def _require_adjustable(chunk: Chunk) -> None:
+    if chunk.state != ChunkState.PENDING_REVIEW:
+        raise PipelineError(f"Chunk is {chunk.state}; only chunks pending review have a countdown")
+    if chunk.review_mode == "manual":
+        raise PipelineError("This chunk is in manual review and has no countdown")
+    if chunk.waiting:
+        raise PipelineError("This chunk is waiting for a free review slot; its countdown has not started")
+
+
+def set_timer(db: Session, org_id: str, chunk_id: str, actor: str, seconds: int) -> Chunk:
+    """Set one chunk's countdown to exactly ``seconds`` from now (5 s to 10 min)."""
+    seconds = int(seconds)
+    if not MIN_TIMER_SECONDS <= seconds <= MAX_DEADLINE_AHEAD_SECONDS:
+        raise PipelineError(f"Choose between {MIN_TIMER_SECONDS} and {MAX_DEADLINE_AHEAD_SECONDS} seconds", 422)
+    chunk = _get(db, chunk_id, org_id)
+    _require_adjustable(chunk)
+    now = utcnow()
+    chunk.review_deadline, chunk.hold_until, chunk.updated_at = now + timedelta(seconds=seconds), None, now
+    audit(db, org_id, actor, "chunk_timer_set", "chunk", chunk.id, chunk.state, chunk.state, {"seconds": seconds})
+    return chunk
+
+
+def bulk_timer(db: Session, org_id: str, actor: str, seconds: int, mode: str = "set", ids: list[str] | None = None) -> int:
+    """Adjust the countdowns of every running chunk in one step (or just ``ids``). ``set`` makes them all read
+    ``seconds`` from now; ``add`` pushes each one out by ``seconds`` (capped at 10 minutes ahead)."""
+    seconds = int(seconds)
+    if mode not in ("set", "add"):
+        raise PipelineError("mode must be 'set' or 'add'", 422)
+    if not (MIN_TIMER_SECONDS if mode == "set" else 1) <= seconds <= MAX_DEADLINE_AHEAD_SECONDS:
+        raise PipelineError(f"Choose between {MIN_TIMER_SECONDS if mode == 'set' else 1} and {MAX_DEADLINE_AHEAD_SECONDS} seconds", 422)
+    now = utcnow()
+    cap = now + timedelta(seconds=MAX_DEADLINE_AHEAD_SECONDS)
+    n = 0
+    for c in pending_rows(db, org_id):
+        if ids is not None and c.id not in ids:
+            continue
+        if c.state != ChunkState.PENDING_REVIEW or c.review_mode == "manual" or c.waiting or c.review_deadline is None:
+            continue
+        base = max(c.review_deadline, now)
+        c.review_deadline = now + timedelta(seconds=seconds) if mode == "set" else min(base + timedelta(seconds=seconds), cap)
+        c.hold_until, c.updated_at = None, now
+        n += 1
+    if n:
+        audit(db, org_id, actor, "chunk_timers_bulk", "chunk", "*", None, None, {"seconds": seconds, "mode": mode, "chunks": n})
+    return n
+
+
+def set_queue(db: Session, org_id: str, actor: str, algorithm: str | None = None, slots: int | None = None, review_seconds: int | None = None) -> dict:
+    cfg = _cfg(db, org_id)
+    if cfg is None:
+        raise PipelineError("Monitoring is not configured for this organisation", 409)
+    changed: dict = {}
+    if algorithm is not None:
+        if algorithm not in cq.ALGORITHM_IDS:
+            raise PipelineError(f"Unknown algorithm. Choose one of: {', '.join(cq.ALGORITHM_IDS)}", 422)
+        cfg.scheduler = algorithm
+        for c in pending_rows(db, org_id):  # picking an algorithm hands the order back to it
+            c.manual_rank = None
+        changed["algorithm"] = algorithm
+    if slots is not None:
+        if not cq.MIN_SLOTS <= int(slots) <= cq.MAX_SLOTS:
+            raise PipelineError(f"Slots must be {cq.MIN_SLOTS} to {cq.MAX_SLOTS}", 422)
+        cfg.queue_slots = int(slots)
+        changed["slots"] = int(slots)
+    if review_seconds is not None:
+        if not MIN_TIMER_SECONDS <= int(review_seconds) <= 300:
+            raise PipelineError(f"Default timer must be {MIN_TIMER_SECONDS} to 300 seconds", 422)
+        cfg.review_seconds = int(review_seconds)
+        changed["review_seconds"] = int(review_seconds)
+    cfg.updated_at = utcnow()
+    db.flush()
+    rebalance(db, org_id)
+    if changed:
+        audit(db, org_id, actor, "chunk_queue_settings", "monitoring_config", cfg.id, None, None, changed)
+    return queue_settings(db, org_id)
+
+
+def reorder(db: Session, org_id: str, actor: str, ids: list[str]) -> int:
+    """Pin the queue to the order the operator dragged it into. Unlisted chunks keep following the algorithm, behind the pinned ones."""
+    if len(set(ids)) != len(ids):
+        raise PipelineError("Duplicate chunk in the order", 422)
+    rows = {c.id: c for c in pending_rows(db, org_id)}
+    unknown = [i for i in ids if i not in rows]
+    if unknown:
+        raise PipelineError("Some chunks are no longer in the review queue; reload and try again", 409)
+    for c in rows.values():
+        c.manual_rank = None
+    for pos, cid in enumerate(ids):
+        rows[cid].manual_rank = float(pos)
+    db.flush()
+    rebalance(db, org_id)
+    audit(db, org_id, actor, "chunk_queue_reordered", "chunk", "*", None, None, {"chunks": len(ids)})
+    return len(ids)
+
+
+def release_manual_order(db: Session, org_id: str, actor: str) -> None:
+    for c in pending_rows(db, org_id):
+        c.manual_rank = None
+    db.flush()
+    rebalance(db, org_id)
+    audit(db, org_id, actor, "chunk_queue_order_cleared", "chunk", "*", None, None, {})
 
 
 def _review_seconds(db: Session, org_id: str) -> int:
@@ -286,23 +457,32 @@ def index_chunk(db: Session, chunk_id: str) -> Chunk | None:
 
 # ── Scheduler sweeps ───────────────────────────────────────────────────────────
 def sweep_review_gate(db: Session) -> int:
-    """Auto-approve privacy-filtered chunks whose backend countdown has elapsed.
+    """Auto-approve privacy-filtered chunks whose backend countdown has elapsed, in review-queue order.
 
     The timer lives here, not in the browser: closing the dashboard never stalls the pipeline.
-    Flagged chunks and manual-review chunks are never approved by the clock.
+    Flagged chunks, manual-review chunks and chunks still waiting for a slot are never approved by the clock.
     """
     now = utcnow()
+    for org_id in db.scalars(select(Chunk.org_id).where(Chunk.state == ChunkState.PENDING_REVIEW).distinct()).all():
+        rebalance(db, org_id)
+    db.flush()
     rows = db.scalars(
         select(Chunk)
         .where(
             Chunk.state == ChunkState.PENDING_REVIEW,
             Chunk.review_mode == "auto",
+            Chunk.waiting.is_(False),
             Chunk.review_deadline.is_not(None),
             Chunk.review_deadline <= now,
             Chunk.sensitivity_status != "flagged",
         )
         .limit(100)
     ).all()
+    order: dict[str, int] = {}
+    for org_id in {c.org_id for c in rows}:
+        ranked, _ = ranked_queue(db, org_id)
+        order.update({c.id: i for i, c in enumerate(ranked)})
+    rows.sort(key=lambda c: order.get(c.id, 10**6))
     n = 0
     for c in rows:
         if c.hold_until and c.hold_until > now:

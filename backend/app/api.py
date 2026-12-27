@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import analyser, emailhub, finance, siteid, workspace, action_engine, chunk_pipeline, communications, database, demo, feedback, resolutions
+from . import chunk_queue, analyser, emailhub, finance, siteid, workspace, action_engine, chunk_pipeline, communications, database, demo, feedback, resolutions
 from .audit import audit
 from .collector import EventBatch, IngestResult, ingest_events
 from .config import get_settings
@@ -94,6 +94,7 @@ def ser_chunk(c: Chunk) -> dict[str, Any]:
         "validation_errors": c.validation_errors, "created_at": iso(c.created_at), "updated_at": iso(c.updated_at),
         "approved_by": c.approved_by, "edited_by": c.edited_by, "indexed_at": iso(c.indexed_at),
         "edited": c.summary != c.original_summary, "simulated": c.simulated,
+        "waiting": bool(c.waiting), "pinned": c.manual_rank is not None,
     }
 
 
@@ -304,11 +305,84 @@ def list_chunks(
 
 @router.get("/chunks/pending")
 def pending_chunks(p: Principal = Depends(require("read")), db: Session = Depends(get_db)):
-    q = select(Chunk).where(Chunk.org_id == p.org_id, Chunk.state.in_([ChunkState.PENDING_REVIEW, ChunkState.REJECTED]))
+    """Review queue in scheduling order. ``queue_rank`` is the position in the organisation-wide queue."""
+    chunk_pipeline.rebalance(db, p.org_id)
+    db.commit()
+    ranked, st = chunk_pipeline.ranked_queue(db, p.org_id)
     if p.scoped:
-        q = q.where(Chunk.session_id.in_(scp.session_ids(p)))
-    rows = db.scalars(q.order_by(Chunk.created_at.desc()).limit(100)).all()
-    return {"chunks": [ser_chunk(c) for c in rows], "server_time": iso(utcnow())}
+        mine = set(scp.session_ids(p))
+        ranked_idx = [(i, c) for i, c in enumerate(ranked) if c.session_id in mine]
+    else:
+        ranked_idx = list(enumerate(ranked))
+    out = []
+    for i, c in ranked_idx:
+        d = ser_chunk(c)
+        d["queue_rank"] = i + 1
+        d["eta_seconds"] = st["eta"].get(c.id)
+        out.append(d)
+    queue = {
+        "algorithm": st["algorithm"], "slots": st["slots"], "review_seconds": st["review_seconds"], "manual_order": st["manual"],
+        "algorithms": [dict(a) if isinstance(a, dict) else a.__dict__ for a in chunk_queue.ALGORITHMS],
+        "min_slots": chunk_queue.MIN_SLOTS, "max_slots": chunk_queue.MAX_SLOTS,
+    }
+    return {"chunks": out, "queue": queue, "server_time": iso(utcnow())}
+
+
+class QueueSettings(BaseModel):
+    algorithm: str | None = None
+    slots: int | None = Field(None, ge=1, le=20)
+    review_seconds: int | None = Field(None, ge=5, le=300)
+
+
+class QueueOrder(BaseModel):
+    ids: list[str] = Field(..., max_length=500)
+
+
+class TimerBody(BaseModel):
+    seconds: int = Field(..., ge=1, le=600)
+
+
+class BulkTimerBody(BaseModel):
+    seconds: int = Field(..., ge=1, le=600)
+    mode: Literal["set", "add"] = "set"
+    ids: list[str] | None = None
+
+
+@router.put("/chunks/queue/settings")
+def put_queue_settings(body: QueueSettings, p: Principal = Depends(require_unscoped("chunks:review")), db: Session = Depends(get_db)):
+    """Choose the scheduling algorithm, concurrent review slots and default countdown for the whole organisation."""
+    st = chunk_pipeline.set_queue(db, p.org_id, p.actor, body.algorithm, body.slots, body.review_seconds)
+    db.commit()
+    return st
+
+
+@router.put("/chunks/queue/order")
+def put_queue_order(body: QueueOrder, p: Principal = Depends(require_unscoped("chunks:review")), db: Session = Depends(get_db)):
+    """Pin the queue to a drag-and-drop order. An empty list hands the order back to the algorithm."""
+    if body.ids:
+        n = chunk_pipeline.reorder(db, p.org_id, p.actor, body.ids)
+    else:
+        chunk_pipeline.release_manual_order(db, p.org_id, p.actor)
+        n = 0
+    db.commit()
+    return {"pinned": n}
+
+
+@router.post("/chunks/timers")
+def bulk_chunk_timers(body: BulkTimerBody, p: Principal = Depends(require_unscoped("chunks:review")), db: Session = Depends(get_db)):
+    """Adjust every running countdown at once (set to N seconds, or add N seconds)."""
+    n = chunk_pipeline.bulk_timer(db, p.org_id, p.actor, body.seconds, body.mode, body.ids)
+    db.commit()
+    return {"updated": n}
+
+
+@router.post("/chunks/{chunk_id}/timer")
+def set_chunk_timer(chunk_id: str, body: TimerBody, p: Principal = Depends(require("chunks:review")), db: Session = Depends(get_db)):
+    """Set one chunk's countdown to an exact number of seconds."""
+    _my_chunk(db, p, chunk_id)
+    chunk = chunk_pipeline.set_timer(db, p.org_id, chunk_id, p.actor, body.seconds)
+    db.commit()
+    return ser_chunk(chunk)
 
 
 @router.post("/chunks", status_code=201)

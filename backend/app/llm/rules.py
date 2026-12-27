@@ -154,28 +154,39 @@ def analyze(ctx: dict[str, Any]) -> IncidentAnalysis:
 
 
 # ── Email templates (benefit-focused, never describe the defect) ──────────────
+_SIGN = "Kind regards,\nThe Customer Experience Team"
+_PS = "You are receiving this message because you recently used our service. You can opt out at any time using the link in the footer."
+
+
+def _mail(opening: str, middle: str, cta_line: str) -> str:
+    return f"Dear valued customer,\n\n{opening}\n\n{middle}\n\n{cta_line}\n\n{_SIGN}"
+
+
 TEMPLATES: dict[str, tuple[str, str]] = {
     "checkout": (
-        "Your next checkout could be easier",
-        "Hi there,\n\nWe're always working to make shopping with us smoother. {claim}.\n\n"
-        "When you're ready, pick up where you left off and finish your order.\n\n{cta}\n\nThanks for being with us.",
+        "An update on your checkout experience",
+        _mail("Thank you for choosing us. We have been refining the checkout journey, and wanted you to hear it from us directly. {claim}.",
+              "Your selections are ready whenever you are, and completing an order now takes only a few steps.", "You may resume your order here:\n{cta}"),
     ),
     "onboarding": (
-        "Pick up where you left off",
-        "Hi there,\n\nGetting started is simpler now. {claim}.\n\n"
-        "Jump back in and finish setting up in a few minutes.\n\n{cta}\n\nThanks for being with us.",
+        "Your account setup is ready to complete",
+        _mail("Thank you for your interest in getting started with us. We have simplified the setup process. {claim}.",
+              "Everything you entered is preserved, so you can continue from where you stopped and be fully set up within minutes.", "Continue your setup here:\n{cta}"),
     ),
     "search": (
-        "Find what you're looking for, faster",
-        "Hi there,\n\n{claim}.\n\nTake another look and discover what's new.\n\n{cta}\n\nThanks for being with us.",
+        "Finding what you need is now simpler",
+        _mail("Thank you for being part of our community. We have invested in improving how you discover products and information. {claim}.",
+              "We would welcome the opportunity to show you the difference on your next visit.", "Explore the improvements here:\n{cta}"),
     ),
     "dashboard": (
-        "Get back to your work with a smoother experience",
-        "Hi there,\n\n{claim}.\n\nYour work is right where you left it.\n\n{cta}\n\nThanks for being with us.",
+        "Your workspace is ready for you",
+        _mail("Thank you for your continued trust in our platform. We have strengthened the experience you rely on day to day. {claim}.",
+              "Your data and settings are exactly as you left them, so you can pick up your work without any disruption.", "Return to your workspace here:\n{cta}"),
     ),
     "default": (
-        "Something better is waiting for you",
-        "Hi there,\n\n{claim}.\n\nCome back and see for yourself.\n\n{cta}\n\nThanks for being with us.",
+        "An update we would like you to see",
+        _mail("Thank you for being a customer. We have made meaningful improvements based on how our service is used. {claim}.",
+              "We would be glad to welcome you back and show you what has changed.", "You can return here:\n{cta}"),
     ),
 }
 
@@ -185,6 +196,6 @@ def render_email(stage: str, approved_claims: list[str], cta_url: str) -> EmailD
     claim = (approved_claims[0] if approved_claims else "We've made improvements").rstrip(".")
     return EmailDraft(
         subject=subject,
-        body=body.format(claim=claim, cta=f"Continue: {cta_url}"),
+        body=body.format(claim=claim, cta=cta_url),
         claims_used=approved_claims[:1],
     )

@@ -22,7 +22,7 @@
   <div class="topbar">
     <div class="brand"><span class="logo"><img src="favicon.svg" alt="" /></span><div><h1>Churnce®</h1><p class="note">Consent-based, real-time website signals</p></div></div>
     <ol class="flow" id="flow" aria-label="Setup progress">
-      <li data-step="connect">1 · Connect</li><li data-step="consent">2 · Owner consent</li><li data-step="authorise">3 · Authorise site</li><li data-step="creds">4 · Credentials</li><li data-step="signin">5 · Sign in</li><li data-step="plan">6 · Plan</li>
+      <li data-step="connect">1 · Connect</li><li data-step="consent">2 · Owner consent</li><li data-step="authorise">3 · Authorise site</li><li data-step="creds">4 · Credentials</li><li data-step="signin">5 · Sign in</li><li data-step="plan" id="planStep" hidden>6 · Plan</li>
     </ol>
   </div>
 
@@ -71,8 +71,10 @@
       <div class="lock-veil" id="credsVeil"><b><svg><use href="#i-lock"/></svg>Authorise a site first</b></div>
       <div class="head"><span class="ico"><svg><use href="#i-key"/></svg></span><h2>Website ID and password</h2><span class="step-no">STEP 4</span></div>
       <label>Website<select id="credSite"></select></label>
+      <div class="cols-2"><label>Website name<input id="credName" maxlength="120" autocomplete="off" placeholder="Acme Shop"></label><label>Owner name<input id="credOwner" maxlength="120" autocomplete="off" placeholder="Jane Wanjiku"></label></div>
       <p class="note">Fills in the sign-in card automatically. The password is shown once; only a hash is stored.</p>
       <div class="row"><button type="button" id="genCreds"><svg><use href="#i-spark"/></svg>Generate ID and password</button></div>
+      <p id="credStatus" class="note" role="status" aria-live="polite"></p>
       <div id="creds" class="creds" hidden aria-live="polite"></div>
     </section>
 
@@ -89,7 +91,7 @@
       <p id="slStatus" class="note" role="status"></p>
     </section>
 
-    <section class="card s12" id="plans" aria-label="Plans">
+    <section class="card s12" id="plans" aria-label="Plans" hidden>
       <div class="head"><span class="ico"><svg><use href="#i-spark"/></svg></span><h2>Plans</h2><span class="step-no">STEP 6</span></div>
       <div class="plans">
         <article class="plan"><div class="tier"><h3>Free</h3></div><div class="price">KES 0 <small>/ month</small></div><ul id="freeList"></ul></article>

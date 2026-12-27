@@ -12,6 +12,7 @@ import { ago, kes, num, titleCase } from "../services/format";
 import { Upsell } from "./finance/Upsell";
 import { PingBar, CaptureControls, SyncPanel, LogTerminal } from "./finance/Capture";
 import { hms } from "./finance/common";
+import { CompetitiveIntelligence } from "./finance/Competitive";
 import { useCapture } from "./finance/useCapture";
 import { Positions } from "./finance/Positions";
 import { Forecast, Stress } from "./finance/Forecast";
@@ -190,76 +191,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "weekly", label: "Weekly report" }, { id: "cashflow", label: "Cashflow" }, { id: "positions", label: "Cash positions" }, { id: "forecast", label: "Forecast" }, { id: "stress", label: "Stress tests" },
   { id: "working", label: "Working capital" }, { id: "pooling", label: "Pooling & sweeps" }, { id: "compliance", label: "Compliance" }, { id: "competitive", label: "Competitive intelligence" },
 ];
-
-function adjustmentForFailure(reason: string): string {
-  const key = reason.toLowerCase().replace(/[_-]+/g, " ");
-  if (/insufficient|funds|balance/.test(key)) return "Offer an alternative payment method and review retry timing; avoid repeated retries that cannot change the available balance.";
-  if (/timeout|network|unavailable|gateway/.test(key)) return "Check provider uptime and response latency, then test a fallback route and idempotent retry handling.";
-  if (/auth|3ds|verification|challenge/.test(key)) return "Review authentication handoff and challenge completion on mobile; reduce avoidable steps without weakening required security.";
-  if (/expired|invalid|card/.test(key)) return "Check payment-detail validation and card-update flows; verify the processor's decline code before changing routing.";
-  if (/declin|issuer|do not honor/.test(key)) return "Segment issuer declines by method and provider, then test a targeted retry or alternative method against a control group.";
-  return "Break this reason down by provider, payment method, and retryability; verify the underlying processor code before changing checkout or routing.";
-}
-
-function CompetitiveIntelligence({ site }: { site: string | null }) {
-  const report = useResource(() => api.financeSummary(30, site), ["finance"], [site]);
-  const s = report.data;
-  const successRate = s?.kpis.success_rate;
-  const successDelta = s?.deltas.success_rate_pts;
-  const grossDelta = s?.deltas.gross_revenue;
-  const attempts = (method: FinanceSummary["methods"][number]) => method.succeeded + method.failed;
-  const weakestMethod = s?.methods
-    .filter((method) => attempts(method) >= 5 && method.success_rate !== null)
-    .sort((a, b) => (a.success_rate ?? 100) - (b.success_rate ?? 100))[0];
-  const methodGap = weakestMethod && successRate !== null && successRate !== undefined
-    ? successRate - (weakestMethod.success_rate ?? successRate)
-    : 0;
-  const projectionDays = successRate !== null && successRate !== undefined && successRate < 95 && successDelta !== null && successDelta !== undefined && successDelta > 0 && s
-    ? Math.ceil(((95 - successRate) / successDelta) * s.days)
-    : null;
-  return <Card title="Competitive intelligence" icon={<IconTrendUp />} sub="Payment performance, internal bottlenecks, and an evidence-limited outlook.">
-    {report.error && <ErrorNote message={report.error} retry={report.reload} />}
-    {!s ? <Skeleton rows={4} h={50} /> : <div className="ci-content">
-      <Banner tone="info">No verified industry or competitor cohort is connected. This report uses only this account’s captured payments; connected sites are internal comparisons, not competitor data. Add a sourced, like-for-like benchmark before treating any result as a market ranking.</Banner>
-      {s.simulated && <Banner tone="warn">Sample transactions are included. Treat these results as illustrative, not observed business performance.</Banner>}
-
-      <section className="ci-section">
-        <h3>Performance summary · {s.days} days</h3>
-        <p>
-          {s.kpis.payments_succeeded + s.kpis.payments_failed} completed payment attempts produced a success rate of <b>{pc(successRate)}</b>.
-          {successDelta == null ? " There is not enough prior-period data for a trend." : ` That is ${Math.abs(successDelta)} percentage points ${successDelta > 0 ? "higher" : successDelta < 0 ? "lower" : "unchanged"} versus the previous ${s.days}-day period.`}
-          {grossDelta == null ? " Revenue trend is unavailable." : ` Gross revenue is ${Math.abs(grossDelta)}% ${grossDelta > 0 ? "up" : grossDelta < 0 ? "down" : "unchanged"} versus the previous period.`}
-        </p>
-        <div className="ci-metrics">
-          <div className="ci-metric"><span>Payment success</span><b>{pc(successRate)}</b><small>{num(s.kpis.payments_succeeded)} succeeded</small></div>
-          <div className="ci-metric"><span>Failed payments</span><b>{num(s.kpis.payments_failed)}</b><small>{s.currency} {num(s.kpis.failed_value)} at risk</small></div>
-          <div className="ci-metric"><span>Chargeback rate</span><b>{pc(s.kpis.chargeback_rate)}</b><small>{num(s.kpis.chargebacks)} chargebacks</small></div>
-        </div>
-      </section>
-
-      <section className="ci-section">
-        <h3>Observed bottlenecks</h3>
-        {s.failure_reasons.length ? <ul className="ci-list">{s.failure_reasons.slice(0, 5).map((x) => <li key={x.reason}>
-          <div><b>{titleCase(x.reason)}</b><small>{num(x.count)} failures{x.share === null ? "" : ` · ${pc(x.share)} of recorded failures`} · {s.currency} {num(x.value)}</small></div>
-          <p>{adjustmentForFailure(x.reason)}</p>
-        </li>)}</ul> : <p>No payment failures were recorded in this period, so there is no failure-reason bottleneck to diagnose.</p>}
-        {weakestMethod && methodGap >= 3 && <Banner tone="warn">{titleCase(weakestMethod.method)} is {methodGap.toFixed(1)} points below the overall success rate across {attempts(weakestMethod)} attempts. Verify provider/issuer codes and test one routing or checkout change at a time.</Banner>}
-        {s.sites.length > 1 && <div className="ci-internal-sites"><b>Internal site comparison</b><small>Same-account sites, same reporting window; this is not an external peer benchmark.</small>
-          {s.sites.slice().sort((a, b) => (a.success_rate ?? 101) - (b.success_rate ?? 101)).map((row) => <div key={row.host}><span>{row.host}</span><b>{pc(row.success_rate)}</b><small>{num(row.failed)} failed · {s.currency} {num(row.failed_value)} at risk</small></div>)}
-        </div>}
-      </section>
-
-      <section className="ci-outlook">
-        <div><h3>Outlook: time to outperform competitors</h3><p>{successRate !== null && successRate !== undefined && successRate >= 95
-          ? "The illustrative 95% payment-success goal is already reached. Competitor outperformance still cannot be verified without a peer baseline."
-          : projectionDays !== null
-            ? `At the same rate of improvement as the last ${s.days}-day period, reaching an illustrative 95% payment-success goal would take about ${projectionDays} days. This straight-line estimate is not a forecast of competitor performance.`
-            : "Not estimable yet: the data has no verified competitor target and no positive recent success-rate trend to extrapolate. Connect a sourced peer cohort and collect several comparable periods for a meaningful timeline."}</p></div>
-        <Badge tone={projectionDays !== null ? "blue" : "amber"}>{projectionDays !== null ? `~${projectionDays} days to internal goal` : "Competitor timeline unavailable"}</Badge>
-      </section>
-    </div>}
-  </Card>;
-}
 
 function Trial({ access }: { access: PlanAccess | null }) {
   const now = useServerNow(1000);

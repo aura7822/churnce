@@ -7,7 +7,8 @@ import { Badge, Banner, Button, Card, Empty, ErrorNote, PageHead, Skeleton } fro
 import { IconCode, IconGithub, IconTarget, IconUpload, IconZip, IconWarn } from "../components/icons";
 import { Upsell } from "./finance/Upsell";
 import { ago, num } from "../services/format";
-import type { Blast, CodeAnalysis, CodeProject } from "../types";
+import type { Blast, CodeAnalysis, CodeInsights, CodeProject } from "../types";
+import { Gauge } from "../components/charts";
 
 const RISK = { low: "green", medium: "amber", high: "red" } as const;
 const SEV = { high: "red", medium: "amber", low: "blue", critical: "red" } as const;
@@ -38,6 +39,72 @@ function BlastMap({ b }: { b: Blast }) {
   );
 }
 
+/** Stacked share bar with a legend: severity and language mix at a glance. */
+function Share({ parts, label }: { parts: { name: string; value: number; color: string }[]; label: string }) {
+  const total = parts.reduce((a, x) => a + x.value, 0) || 1;
+  return (
+    <div className="share" role="img" aria-label={label}>
+      <div className="share-bar">{parts.filter((x) => x.value > 0).map((x) => <i key={x.name} style={{ width: `${(100 * x.value) / total}%`, background: x.color }} title={`${x.name}: ${x.value}`} />)}</div>
+      <div className="share-legend">{parts.map((x) => <span key={x.name}><i style={{ background: x.color }} />{x.name} <b>{x.value}</b></span>)}</div>
+    </div>
+  );
+}
+
+/** Neighbourhood of the top candidate: what it imports (left), the file itself, and who depends on it (right, then further downstream). */
+function GraphView({ g }: { g: CodeInsights["graph"] }) {
+  const cols: Record<string, string[]> = { depends_on: [], target: [], impacted: [], downstream: [] };
+  g.nodes.forEach((n) => cols[n.role].push(n.id));
+  const order = ["depends_on", "target", "impacted", "downstream"].filter((k) => cols[k].length);
+  const W = 150, GAP = 70, H = 20, rows = Math.max(...order.map((k) => cols[k].length));
+  const pos = new Map<string, [number, number]>();
+  order.forEach((k, ci) => cols[k].forEach((id, ri) => pos.set(id, [ci * (W + GAP), 14 + ri * (H + 8) + ((rows - cols[k].length) * (H + 8)) / 2])));
+  const color = (r: string) => (r === "target" ? "var(--w3-b)" : r === "impacted" ? "var(--w3-c)" : r === "downstream" ? "var(--muted)" : "var(--w3-a)");
+  const role = new Map(g.nodes.map((n) => [n.id, n.role]));
+  const short = (p: string) => (p.length > 24 ? `…${p.slice(-23)}` : p);
+  const width = order.length * W + (order.length - 1) * GAP, height = rows * (H + 8) + 22;
+  return (
+    <svg className="graph-view" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Dependency neighbourhood of the most likely file">
+      {g.edges.map(([a, b], i) => { const pa = pos.get(a), pb = pos.get(b); if (!pa || !pb) return null; const x1 = pa[0] + W, y1 = pa[1] + H / 2, x2 = pb[0], y2 = pb[1] + H / 2; const forward = x2 >= x1; return <path key={i} d={forward ? `M${x1} ${y1} C${x1 + 30} ${y1} ${x2 - 30} ${y2} ${x2} ${y2}` : `M${pa[0]} ${y1} C${pa[0] - 30} ${y1} ${pb[0] + W + 30} ${y2} ${pb[0] + W} ${y2}`} fill="none" stroke="var(--line-strong)" strokeWidth="1.2" />; })}
+      {[...pos].map(([id, [x, y]]) => (
+        <g key={id} transform={`translate(${x} ${y})`}><rect width={W} height={H} rx="7" fill="var(--surface)" stroke={color(role.get(id) ?? "")} strokeWidth="1.6" /><text x="8" y="14" fontSize="10">{short(id)}</text></g>
+      ))}
+    </svg>
+  );
+}
+
+function Insights({ r }: { r: CodeAnalysis }) {
+  const i = r.insights;
+  if (!i) return null;
+  const maxRule = Math.max(1, ...i.rules.map((x) => x.count));
+  const LANG = ["var(--w3-a)", "var(--w3-b)", "var(--w3-c)", "var(--muted)", "var(--c4)", "var(--c5)"];
+  return (
+    <Card className="insights" title="Codebase health" icon={<IconCode />} sub={`${r.engine === "rust" ? "Rust engine" : "Python engine"}${r.elapsed_ms != null ? ` · analysed in ${r.elapsed_ms < 10 ? r.elapsed_ms.toFixed(1) : Math.round(r.elapsed_ms)} ms` : ""} · ${num(i.modules.edges)} import links`}>
+      <div className="ins-grid">
+        <div className="ins-col"><Gauge label="Health score" caption="health" value={i.health_score} /><p className="hint" style={{ textAlign: "center" }}>{i.density_per_kloc} weighted findings per 1,000 lines</p></div>
+        <div className="ins-col">
+          <h4>Findings by severity</h4>
+          <Share label="Findings by severity" parts={[{ name: "High", value: i.severity.high, color: "var(--w3-c)" }, { name: "Medium", value: i.severity.medium, color: "var(--w3-b)" }, { name: "Low", value: i.severity.low, color: "var(--w3-a)" }]} />
+          <h4>Language mix (files)</h4>
+          <Share label="Language mix" parts={i.languages.slice(0, 5).map((l, n) => ({ name: l.lang, value: l.files, color: LANG[n % LANG.length] }))} />
+        </div>
+        <div className="ins-col">
+          <h4>Most common patterns</h4>
+          <ul className="rule-bars">{i.rules.slice(0, 5).map((x) => <li key={x.rule}><span>{x.rule.replace(/-/g, " ")}</span><i><b style={{ width: `${(100 * x.count) / maxRule}%` }} /></i><em>{x.count}</em></li>)}{i.rules.length === 0 && <li className="hint">No risky patterns found.</li>}</ul>
+        </div>
+      </div>
+      {i.hotspots.length > 0 && <>
+        <h4 style={{ marginTop: 12 }}>Hotspots <span className="hint">large, widely imported or flagged files: review these first</span></h4>
+        <ul className="hotspots">{i.hotspots.slice(0, 6).map((h) => <li key={h.path}><span className="mono">{h.path}</span><i className="heat"><b style={{ width: `${h.heat}%` }} /></i><small>{h.lines} lines · {h.dependents} dependents · {h.issues} findings</small></li>)}</ul>
+      </>}
+      {i.graph.nodes.length > 1 && <>
+        <h4 style={{ marginTop: 12 }}>Dependency neighbourhood of the likely origin</h4>
+        <div className="blast-wrap"><GraphView g={i.graph} /></div>
+        <div className="share-legend"><span><i style={{ background: "var(--w3-a)" }} />imports</span><span><i style={{ background: "var(--w3-b)" }} />likely origin</span><span><i style={{ background: "var(--w3-c)" }} />directly affected</span><span><i style={{ background: "var(--muted)" }} />downstream</span></div>
+      </>}
+    </Card>
+  );
+}
+
 function Result({ r }: { r: CodeAnalysis }) {
   const [open, setOpen] = useState(0);
   const cand = r.candidates[open];
@@ -50,6 +117,8 @@ function Result({ r }: { r: CodeAnalysis }) {
         </div>
         {r.signals.tokens.length > 0 && <p className="hint" style={{ marginTop: 8 }}>Matched on: {r.signals.tokens.slice(0, 8).join(", ")}{r.signals.routes.length ? ` · routes ${r.signals.routes.join(", ")}` : ""}</p>}
       </Card>
+
+      <Insights r={r} />
 
       {r.candidates.length === 0 ? <Empty icon={<IconCode />} title="No likely origin found">Nothing in this codebase matches the reported signals. Add detail to the description, or connect the right project.</Empty> : (
         <div className="fin-cols">

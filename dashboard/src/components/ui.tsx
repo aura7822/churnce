@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { IconCheck, IconInfo, IconSpinner, IconWarn, IconX } from "./icons";
+import { IconCheck, IconGo, IconInfo, IconSpinner, IconWarn, IconX } from "./icons";
 import type { PolicyCheck } from "../types";
 import { titleCase } from "../services/format";
 
@@ -173,20 +173,38 @@ export function StateBadge({ state }: { state: string }) {
   return <Badge tone={tone} icon={icon}>{titleCase(state.toLowerCase())}</Badge>;
 }
 
-export function Dial({ seconds, total, held, idle, label }: { seconds: number | null; total: number; held?: boolean; idle?: boolean; label?: string }) {
+/** Countdown ring. Pure SVG with theme tokens for track, arc and digits, so it stays legible in every colour mode. */
+export function Dial({ seconds, total, held, idle, waiting, label }: { seconds: number | null; total: number; held?: boolean; idle?: boolean; waiting?: boolean; label?: string }) {
   const s = seconds ?? 0;
-  const p = idle || seconds === null ? 0 : Math.max(0, Math.min(1, s / Math.max(1, total)));
-  const cls = idle || seconds === null ? "idle" : held ? "hold" : s <= 3 ? "urgent" : "";
+  const none = idle || waiting || seconds === null;
+  const p = none ? 0 : Math.max(0, Math.min(1, s / Math.max(1, total)));
+  const cls = waiting ? "wait" : none ? "idle" : held ? "hold" : s <= 5 ? "urgent" : "";
+  const R = 24, C = 2 * Math.PI * R;
+  const digits = waiting ? "···" : seconds === null ? "∞" : s >= 600 ? `${Math.ceil(s / 60)}m` : String(Math.ceil(s));
+  const unit = waiting ? "QUEUED" : seconds === null ? "MANUAL" : held ? "HELD" : s >= 600 ? "MIN" : "SEC";
   return (
-    <div className={`dial ${cls}`} style={{ ["--p" as string]: p }} role="timer" aria-label={label ?? (seconds === null ? "Waiting for operator" : `${Math.ceil(s)} seconds until automatic ingestion`)}>
-      <div className="dial-face">
-        <div className="dial-read">
-          <b>{seconds === null ? "∞" : Math.ceil(s)}</b>
-          <small>{seconds === null ? "MANUAL" : held ? "HELD" : "SEC"}</small>
-        </div>
-      </div>
+    <div className={`dial ${cls}`} role="timer" aria-label={label ?? (waiting ? "Waiting for a free review slot" : seconds === null ? "Waiting for operator" : `${Math.ceil(s)} seconds until automatic ingestion`)}>
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <circle className="dial-track" cx="30" cy="30" r={R} />
+        <circle className="dial-arc" cx="30" cy="30" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 30 30)" />
+      </svg>
+      <div className="dial-read"><b>{digits}</b><small>{unit}</small></div>
     </div>
   );
 }
 
 export const OK_ICON = <IconCheck />;
+
+/** Page summary card used on the overview: icon, headline number, two supporting metrics and a small visual. */
+export function SummaryCard({ title, icon, href, value, caption, metrics, visual, tone }: {
+  title: string; icon: ReactNode; href: string; value: ReactNode; caption: string; metrics?: { label: string; value: ReactNode }[]; visual?: ReactNode; tone?: "a" | "b" | "c";
+}) {
+  return (
+    <a className={`sumcard t-${tone ?? "a"}`} href={href} aria-label={`${title}: ${caption}. Open page`}>
+      <div className="sc-head"><span className="sc-ico">{icon}</span><b>{title}</b><IconGo className="sc-go" /></div>
+      <div className="sc-main"><strong>{value}</strong><small>{caption}</small></div>
+      {visual && <div className="sc-vis">{visual}</div>}
+      {metrics && <dl className="sc-metrics">{metrics.map((m) => <div key={m.label}><dd>{m.value}</dd><dt>{m.label}</dt></div>)}</dl>}
+    </a>
+  );
+}

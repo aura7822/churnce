@@ -49,6 +49,8 @@ async function render(): Promise<void> {
 
   await renderIdentity();
   document.body.classList.remove("loading");
+  $("plans").hidden = !signed; // plans only appear once the user has signed in with a website ID
+  $("planStep").hidden = !signed;
   flow({ connect: !!s.ingestKey, consent: consented, authorise: s.origins.length > 0, creds: Object.values(ids).some((i) => i.website_id), signin: signed, plan: Object.values(states).some((x) => x.premium.active) });
 }
 
@@ -83,4 +85,17 @@ $("auth").addEventListener("submit", async (e) => {
 
 chrome.storage.onChanged.addListener((c) => { if (c.siteState || c.status || c.siteIds || c.settings) void render(); });
 window.addEventListener("churnce:render", () => void render());
-void initIdentity(() => void render()).then(render);
+/** The popup sends "?connect=<origin>" so the website being visited is pre-filled and the right card is brought into view. */
+async function applyDeepLink(): Promise<void> {
+  const want = new URLSearchParams(location.search).get("connect");
+  const origin = want ? normalizeOrigin(want) : null;
+  if (!origin) return;
+  $<HTMLInputElement>("origin").value = origin;
+  const s = await loadSettings();
+  const target = !s.ingestKey ? "conn" : !monitoringAllowed(s.consent) ? "consent" : "auth";
+  const card = document.getElementById(target);
+  card?.classList.add("flash");
+  card?.scrollIntoView({ behavior: "smooth", block: "center" });
+  say(target === "conn" ? `Step 1: save the backend URL and ingest key, then connect ${origin}.` : target === "consent" ? `Step 2: grant owner consent, then authorise ${origin}.` : `Ready to authorise ${origin}. Add the website and owner name, then press Authorise site.`);
+}
+void initIdentity(() => void render()).then(render).then(applyDeepLink);

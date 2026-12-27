@@ -10,6 +10,7 @@ const li = (text: string, strong?: string) => { const e = document.createElement
 let peekTimer: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
 let wired = false;
+let credFor = "";
 
 function setPeek(input: HTMLInputElement, btn: HTMLElement, show: boolean): void {
   input.type = show ? "text" : "password";
@@ -67,6 +68,12 @@ export async function renderIdentity(): Promise<void> {
     sel.replaceChildren(...s.origins.map((o) => Object.assign(document.createElement("option"), { value: o, textContent: `${hostOf(o) ?? o}${(ids[o]?.website_id ?? states[o]?.website_id) ? ` · ${ids[o]?.website_id ?? states[o]?.website_id}` : ""}` })));
     if (keep && s.origins.includes(keep)) sel.value = keep;
   }
+  const cs = $<HTMLSelectElement>("credSite").value;
+  if (cs && cs !== credFor) { // follow the selected site: show what is already known about it
+    credFor = cs;
+    $<HTMLInputElement>("credName").value = ids[cs]?.name ?? $<HTMLInputElement>("siteName").value;
+    $<HTMLInputElement>("credOwner").value = ids[cs]?.owner_name ?? $<HTMLInputElement>("ownerName").value;
+  }
   renderTrial(states, ids);
 }
 
@@ -107,34 +114,40 @@ export async function initIdentity(onChange: () => void): Promise<void> {
   $("slRole").addEventListener("change", syncSignIn);
   $("trialSite").addEventListener("change", () => void renderIdentity());
 
+  $("credSite").addEventListener("change", () => { credFor = ""; void renderIdentity(); });
   $("genCreds").addEventListener("click", async () => {
     const origin = $<HTMLSelectElement>("credSite").value;
-    const msg = $("msg");
-    if (!origin) return void (msg.textContent = "Authorise a website first.");
-    const ids = await siteIds();
-    const name = ids[origin]?.name || $<HTMLInputElement>("siteName").value, owner = ids[origin]?.owner_name || $<HTMLInputElement>("ownerName").value;
-    if (!name.trim() || !owner.trim()) return void (msg.textContent = "Enter the website name and owner name in the authorise card first.");
+    const out = $("credStatus");
+    const say = (t: string) => { out.textContent = t; $("msg").textContent = t; };
+    if (!origin) return say("Authorise a website first (step 3).");
+    const name = $<HTMLInputElement>("credName").value.trim(), owner = $<HTMLInputElement>("credOwner").value.trim();
+    if (!name || !owner) { (name ? $("credOwner") : $("credName")).focus(); return say("Enter the website name and the owner name, then generate."); }
     const btn = $<HTMLButtonElement>("genCreds");
-    btn.disabled = true; msg.textContent = "Generating website ID and password…";
-    const r = await ask<{ website_id?: string; password?: string | null }>({ kind: "site:register", origin, name, owner, generate: true });
-    btn.disabled = false;
-    if (!r.ok || !r.website_id || !r.password) return void (msg.textContent = r.error ?? "Could not generate credentials.");
-    showCreds(r.website_id, r.password);
-    $<HTMLInputElement>("slId").value = r.website_id;
-    $<HTMLInputElement>("slPass").value = r.password;
-    setPeek(pass, $("peek"), false);
-    syncSignIn();
-    $("siteLogin").classList.add("flash");
-    $("siteLogin").scrollIntoView({ behavior: "smooth", block: "center" });
-    msg.textContent = `Created ${r.website_id}. The sign-in card is filled in: choose your role, then sign in.`;
-    onChange();
+    btn.disabled = true; say("Generating website ID and password…");
+    try {
+      const r = await ask<{ website_id?: string; password?: string | null }>({ kind: "site:register", origin, name, owner, generate: true });
+      if (!r.ok || !r.website_id || !r.password) return say(r.error ?? "Could not generate credentials. Please try again.");
+      showCreds(r.website_id, r.password);
+      $<HTMLInputElement>("slId").value = r.website_id;
+      $<HTMLInputElement>("slPass").value = r.password;
+      setPeek(pass, $("peek"), false);
+      syncSignIn();
+      $("siteLogin").classList.add("flash");
+      $("siteLogin").scrollIntoView({ behavior: "smooth", block: "center" });
+      say(`Created ${r.website_id}. The sign-in card is filled in: choose your role, then sign in.`);
+      onChange();
+    } catch (e) {
+      say((e as Error).message || "The extension could not reach the backend. Reload the extension and try again.");
+    } finally { btn.disabled = false; }
   });
 
   $("slForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const status = $("slStatus");
     status.textContent = "Signing in…";
-    const r = await ask<{ who?: string; role?: string }>({ kind: "site:login", websiteId: $<HTMLInputElement>("slId").value, password: pass.value, role: $<HTMLSelectElement>("slRole").value });
+    let r: { ok: boolean; error?: string; who?: string; role?: string };
+    try { r = await ask<{ who?: string; role?: string }>({ kind: "site:login", websiteId: $<HTMLInputElement>("slId").value, password: pass.value, role: $<HTMLSelectElement>("slRole").value }); }
+    catch (err) { r = { ok: false, error: (err as Error).message || "Sign in failed." }; }
     if (r.ok) {
       status.textContent = `Signed in as ${r.who} (${r.role?.replace("_", " ")}). Open the dashboard and use the Website ID tab with the same details. You will see this website only.`;
       $("openDash").hidden = false;

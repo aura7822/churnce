@@ -6,14 +6,14 @@ import { TypedRole } from "../components/TypedRole";
 import { ROLE_LABEL } from "../services/format";
 import { useToast } from "../hooks/useToast";
 import type { Metrics } from "../types";
-import { Banner, Card, ErrorNote, Skeleton, SeverityBadge, StateBadge, Stat } from "../components/ui";
+import { Banner, Card, ErrorNote, Skeleton, SeverityBadge, StateBadge, Stat, SummaryCard } from "../components/ui";
 import {
   IconActions, IconBug, IconChunks, IconCpu, IconDb, IconEvents, IconIntel, IconMail, IconRocket, IconSearch, IconCart, IconOnboard, IconTimer, IconChart, IconDonut,
 } from "../components/icons";
 import { ago, ms, num } from "../services/format";
-import { ChartCard, Donut, HBar, Spark, TimeChart } from "../components/charts";
+import { ChartCard, Donut, Gauge, HBar, Histogram, Spark, TimeChart } from "../components/charts";
 import { SiteActivityChart } from "../components/SiteActivity";
-import { IconBroadcast, IconCode, IconGlobe } from "../components/icons";
+import { IconBroadcast, IconCode, IconCoins, IconGlobe } from "../components/icons";
 import { usePoll } from "../hooks/usePoll";
 
 const STAGES: { key: string; label: string; icon: JSX.Element; pick: (m: Metrics) => number }[] = [
@@ -62,7 +62,7 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
   const ts = useResource(() => api.timeseries(24), ["metrics"]);
   const sites = useResource(api.sites, ["sites"]);
   usePoll(ts.reload, 30000);
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const m = metrics.data;
   const t = ts.data;
   const online = sites.data?.sites.filter((x) => x.online).length ?? 0;
@@ -88,55 +88,72 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
       {m && !m.monitoring_enabled && <Banner>Monitoring is switched off for this tenant. New events are being rejected.</Banner>}
       {!m ? <Skeleton kind="kpis" rows={6} h={110} /> : (
         <>
-          <div className="split-half">
-            <div className="kpi-grid">
-              <Stat label="Events captured" value={num(m.events_total)} note={`${num(m.events_last_hour)} in the last hour`} icon={<IconEvents />} tone="blue" spark={<Spark values={last(t?.events)} />} />
-              <Stat label="Awaiting review" value={num(m.chunks_pending_review)} note={`${num(m.chunks_indexed)} indexed`} icon={<IconChunks />} tone="blue" spark={<Spark values={last(t?.chunks)} />} />
-              <Stat label="Active incidents" value={num(m.incidents_active)} note={`${num(m.recommendations_total)} recommendations`} icon={<IconIntel />} tone="blue" spark={<Spark values={last(t?.incidents)} />} />
-              <Stat label="Need approval" value={num(m.actions_awaiting_approval)} note={`${num(m.actions_completed)} done · ${num(m.actions_failed)} failed`} icon={<IconActions />} tone="blue" />
-              <Stat label="Email drafts" value={num(m.emails_draft)} note={`${num(m.emails_approved)} approved`} icon={<IconMail />} tone="blue" />
-              <Stat label="Latency p95" value={ms(m.processing_latency_ms.p95)} note={`p50 ${ms(m.processing_latency_ms.p50)} · ${m.processing_latency_ms.samples} samples`} icon={<IconTimer />} tone="blue" />
-            </div>
-            <Card className="tile pipeline-card" title="Pipeline" icon={<IconCpu />} sub="Events → review gate → embedding → index → incidents">
-              <div className="pipeline">
-                {STAGES.map((s) => {
-                  const n = s.pick(m);
-                  return <div key={s.key} className={`stage ${n > 0 && s.key !== "collect" ? "live" : ""}`}>{s.icon}<span className="l">{s.label}</span><span className="n">{num(n)}</span></div>;
-                })}
+          <div className="kpi-grid kpi-compact">
+            <Stat label="Events captured" value={num(m.events_total)} note={`${num(m.events_last_hour)} in the last hour`} icon={<IconEvents />} tone="blue" spark={<Spark values={last(t?.events)} />} />
+            <Stat label="Awaiting review" value={num(m.chunks_pending_review)} note={`${num(m.chunks_indexed)} indexed`} icon={<IconChunks />} tone="blue" spark={<Spark values={last(t?.chunks)} tone="var(--w3-b)" />} />
+            <Stat label="Active incidents" value={num(m.incidents_active)} note={`${num(m.recommendations_total)} recommendations`} icon={<IconIntel />} tone="blue" spark={<Spark values={last(t?.incidents)} tone="var(--w3-c)" />} />
+            <Stat label="Need approval" value={num(m.actions_awaiting_approval)} note={`${num(m.actions_completed)} done · ${num(m.actions_failed)} failed`} icon={<IconActions />} tone="blue" />
+            <Stat label="Email drafts" value={num(m.emails_draft)} note={`${num(m.emails_approved)} approved`} icon={<IconMail />} tone="blue" />
+            <Stat label="Latency p95" value={ms(m.processing_latency_ms.p95)} note={`p50 ${ms(m.processing_latency_ms.p50)}`} icon={<IconTimer />} tone="blue" />
+          </div>
+
+          <div className="analytics-band">
+            <Card className="band-main" title="Event throughput" icon={<IconChart />} sub="Events per hour, last 24 hours">
+              {!t ? <Skeleton rows={1} h={150} /> : <TimeChart area label="Events received per hour over the last 24 hours" labels={t.hours} fmtX={hourLabel} series={[{ name: "Events", values: t.events }, { name: "Chunks", values: t.chunks, color: "var(--w3-b)" }]} height={150} />}
+            </Card>
+            <Card className="band-gauges" title="Pipeline health" icon={<IconCpu />} sub="Share of work that reached each stage">
+              <div className="gauge-row">
+                <Gauge label="Indexed share" caption="indexed" value={m.chunks_total ? (100 * m.chunks_indexed) / m.chunks_total : 0} />
+                <Gauge label="Actions completed" caption="actions done" value={m.actions_completed + m.actions_failed ? (100 * m.actions_completed) / (m.actions_completed + m.actions_failed) : 100} />
+              </div>
+              <div className="pipeline pipeline-compact">
+                {STAGES.map((st) => <div key={st.key} className={`stage ${st.pick(m) > 0 && st.key !== "collect" ? "live" : ""}`}>{st.icon}<span className="l">{st.label}</span><span className="n">{num(st.pick(m))}</span></div>)}
               </div>
             </Card>
+          </div>
+
+          <h2 className="sec-title">Every page at a glance</h2>
+          <div className="summary-grid">
+            <SummaryCard title="Events" icon={<IconEvents />} href="#/events" value={num(m.events_total)} caption="events captured" tone="a"
+              visual={t ? <Histogram values={t.events} labels={t.hours.map(hourLabel)} label="Events per hour" /> : undefined}
+              metrics={[{ label: "last hour", value: num(m.events_last_hour) }, { label: "sessions", value: num(m.sessions_total) }]} />
+            <SummaryCard title="Chunks lab & RAG" icon={<IconChunks />} href="#/chunks" value={num(m.chunks_pending_review)} caption="chunks in review" tone="b"
+              visual={t ? <Histogram values={t.chunks} labels={t.hours.map(hourLabel)} label="Chunks per hour" /> : undefined}
+              metrics={[{ label: "embedding", value: num(m.chunks_in_flight) }, { label: "indexed", value: num(m.chunks_indexed) }]} />
+            <SummaryCard title="Incidents" icon={<IconIntel />} href="#/actions" value={num(m.incidents_active)} caption="active incidents" tone="c"
+              visual={<Spark values={last(t?.incidents)} tone="var(--w3-c)" />}
+              metrics={[{ label: "total", value: num(m.incidents_total) }, { label: "recommendations", value: num(m.recommendations_total) }]} />
+            <SummaryCard title="Action center" icon={<IconActions />} href="#/actions" value={num(m.actions_awaiting_approval)} caption="awaiting approval" tone="b"
+              metrics={[{ label: "completed", value: num(m.actions_completed) }, { label: "failed", value: num(m.actions_failed) }]} />
+            {can("emails:approve") && <SummaryCard title="Customer emails" icon={<IconMail />} href="#/emails" value={num(m.emails_draft)} caption="drafts to review" tone="a"
+              metrics={[{ label: "approved", value: num(m.emails_approved) }]} />}
+            <SummaryCard title="Finance & liquidity" icon={<IconCoins />} href="#/finance" value="BI" caption="revenue at risk, runway, competitors" tone="b" metrics={[{ label: "reports", value: "Exec · Ops" }]} />
+            <SummaryCard title="Codebase analyser" icon={<IconCode />} href="#/analyser" value="Rust" caption="bug locator and blast radius" tone="c" metrics={[{ label: "engine", value: "native" }]} />
+            {can("users:manage") && <SummaryCard title="Sites & roles" icon={<IconGlobe />} href="#/sites" value={sites.data ? sites.data.sites.length : "–"} caption="connected sites" tone="a" metrics={[{ label: "live now", value: online }]} />}
           </div>
         </>
       )}
 
       <Scenarios />
 
-      <Card className="live-card" title="Live extension activity" icon={<IconBroadcast />} sub="One line per connected website: events received every 15 seconds. Hover for exact values, click a legend item to hide a line."
+      <Card className="live-card" title="Live extension activity" icon={<IconBroadcast />} sub="Events received every 15 seconds per site. Click a legend item to hide a line."
         actions={<a href="#/sites" className="btn btn-ghost btn-sm">Sites &amp; roles</a>}>
-        <SiteActivityChart minutes={15} height={250} />
+        <SiteActivityChart minutes={15} height={170} />
       </Card>
 
-      <Card title="Analytics" icon={<IconChart />} sub="Last 24 hours, read from stored events, chunks and incidents.">
-        {!t || !m ? <Skeleton rows={2} h={180} /> : (
-          <div className="charts charts-2">
-            <ChartCard title="Events per hour" icon={<IconChart />}>
-              <TimeChart area label="Events received per hour over the last 24 hours" labels={t.hours} fmtX={hourLabel} series={[{ name: "Events", values: t.events }]} />
-            </ChartCard>
-            <ChartCard title="Chunks and incidents per hour" icon={<IconDonut />}>
-              <TimeChart label="Chunks created and incidents seen per hour" labels={t.hours} fmtX={hourLabel} series={[{ name: "Chunks", values: t.chunks }, { name: "Incidents", values: t.incidents }]} />
-            </ChartCard>
-            <ChartCard title="What customers did" icon={<IconChart />}>
-              {t.event_types.length ? <HBar label="Event types in the last 24 hours" data={t.event_types} /> : <p className="hint">No events in the last 24 hours.</p>}
-            </ChartCard>
-            <ChartCard title="Chunk lab status" icon={<IconDonut />}>
-              <Donut label="Chunks by stage" data={[
-                { label: "In review", value: m.chunks_pending_review }, { label: "Embedding", value: m.chunks_in_flight }, { label: "Indexed", value: m.chunks_indexed },
-                { label: "Discarded", value: (m.chunk_states.DISCARDED ?? 0) + (m.chunk_states.REJECTED ?? 0) },
-              ]} />
-            </ChartCard>
-          </div>
-        )}
-      </Card>
+      {t && m && (
+        <div className="charts charts-2 charts-compact">
+          <ChartCard title="What customers did" icon={<IconChart />}>
+            {t.event_types.length ? <HBar label="Event types in the last 24 hours" data={t.event_types.slice(0, 6)} /> : <p className="hint">No events in the last 24 hours.</p>}
+          </ChartCard>
+          <ChartCard title="Chunk lab status" icon={<IconDonut />}>
+            <Donut label="Chunks by stage" data={[
+              { label: "In review", value: m.chunks_pending_review }, { label: "Embedding", value: m.chunks_in_flight }, { label: "Indexed", value: m.chunks_indexed },
+              { label: "Discarded", value: (m.chunk_states.DISCARDED ?? 0) + (m.chunk_states.REJECTED ?? 0) },
+            ]} />
+          </ChartCard>
+        </div>
+      )}
 
       <div className="grid">
         <Card title="Recent incidents" icon={<IconBug />}>

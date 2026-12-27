@@ -66,7 +66,17 @@ export interface Chunk {
   indexed_at: string | null;
   edited: boolean;
   simulated: boolean;
+  waiting?: boolean;
+  pinned?: boolean;
+  queue_rank?: number;
+  eta_seconds?: number | null;
   source_events?: EventRow[];
+}
+
+export interface QueueAlgorithm { id: string; name: string; short: string; how: string }
+export interface QueueInfo {
+  algorithm: string; slots: number; review_seconds: number; manual_order: boolean;
+  algorithms: QueueAlgorithm[]; min_slots: number; max_slots: number;
 }
 
 export interface Candidate {
@@ -430,5 +440,13 @@ export interface CodeCandidate { path: string; confidence: number; score: number
 export interface CodeIssue { path: string; line: number; rule: string; severity: "high" | "medium" | "low"; message: string }
 export interface CodeAnalysis {
   signals: { kind: string; tokens: string[]; phrases: string[]; routes: string[] }; candidates: CodeCandidate[]; what_if: { scenario: string; effect: string; advice: string }[]; related_issues: CodeIssue[];
-  stats: { files: number; lines: number; languages: Record<string, number>; issues: number; high_issues: number }; bug: { title: string; severity?: string; signal?: string; incident_id: string | null }; project: CodeProject;
+  stats: { files: number; lines: number; languages: Record<string, number>; issues: number; high_issues: number }; engine?: string; elapsed_ms?: number; insights?: CodeInsights; bug: { title: string; severity?: string; signal?: string; incident_id: string | null }; project: CodeProject;
+}
+
+export interface CodeInsights {
+  health_score: number; density_per_kloc: number; severity: { high: number; medium: number; low: number };
+  rules: { rule: string; severity: string; count: number }[]; languages: { lang: string; files: number; lines: number }[];
+  hotspots: { path: string; lines: number; symbols: number; dependents: number; issues: number; high_issues: number; heat: number }[];
+  graph: { nodes: { id: string; role: "target" | "depends_on" | "impacted" | "downstream"; lines: number }[]; edges: [string, string][] };
+  modules: { edges: number; isolated: number };
 }

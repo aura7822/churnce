@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import codeanalyser as ca
+from . import codeanalyser as ca, rust_engine
 from . import plans, scope as scp
 from .audit import audit
 from .database import get_db
@@ -185,7 +185,10 @@ def analyse(pid: str, body: AnalyseIn, p: Principal = Depends(require(*WRITE)), 
         files = json.loads(zlib.decompress(row.blob).decode())
     except (zlib.error, ValueError) as exc:
         raise HTTPException(500, "The stored source could not be read. Delete and re-add the project.") from exc
-    out = ca.analyse(files, bug)
+    out = rust_engine.analyse(files, bug)  # Rust does the analysis; Python remains the fallback
+    if out is None:
+        out = ca.analyse(files, bug)
+        out.setdefault("engine", "python")
     row.analysed_at = utcnow()
     audit(db, p.org_id, p.actor, "code_analysed", "code_project", row.id, None, body.incident_id or "description")
     db.commit()

@@ -1,0 +1,13 @@
+[package]
+name = "churnce-analyser"
+version = "0.1.0"
+edition = "2021"
+description = "Churnce codebase analyser: import graph, bug locator, blast radius and static issue scan. Standard library only."
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

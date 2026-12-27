@@ -222,10 +222,17 @@ async function registerSite(origin: string, name: string, owner: string, generat
   if (!host || !s.origins.includes(origin)) return { ok: false, error: "Authorise this site first." };
   if (!s.ingestKey) return { ok: false, error: "Save the ingest key first." };
   if (generate && (!name.trim() || !owner.trim())) return { ok: false, error: "Enter the website name and owner name first." };
-  const res = await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/sites/register`, {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Churnce-Key": s.ingestKey },
-    body: JSON.stringify({ site_host: host, name, owner_name: owner, regenerate_password: generate }),
-  });
+  if (!s.backendUrl) return { ok: false, error: "Save the backend URL first." };
+  let res: Response;
+  try {
+    res = await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/sites/register`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Churnce-Key": s.ingestKey },
+      body: JSON.stringify({ site_host: host, name: name.trim(), owner_name: owner.trim(), regenerate_password: generate }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    return { ok: false, error: (e as Error).name === "TimeoutError" ? "The backend took too long to answer. Check the backend URL and try again." : "Could not reach the backend. Check the backend URL and your connection." };
+  }
   if (!res.ok) return { ok: false, error: res.status === 403 ? "The backend does not list this domain as authorised for your tenant." : await problem(res) };
   const j = (await res.json()) as Reg;
   const ids = ((await chrome.storage.local.get("siteIds")).siteIds as Record<string, { website_id: string; name: string; owner_name: string }> | undefined) ?? {};
@@ -238,7 +245,12 @@ async function registerSite(origin: string, name: string, owner: string, generat
 async function siteLogin(websiteId: string, password: string, role: string): Promise<{ ok: boolean; error?: string; who?: string; role?: string }> {
   if (role === "administrator") return { ok: false, error: "Administrator cannot sign in with a website ID. Use the administrator account." };
   const s = await loadSettings();
-  const res = await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/auth/site-login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ website_id: websiteId.trim(), password: password.trim(), role }) });
+  let res: Response;
+  try {
+    res = await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/auth/site-login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ website_id: websiteId.trim(), password: password.trim(), role }), signal: AbortSignal.timeout(15000) });
+  } catch {
+    return { ok: false, error: "Could not reach the backend. Check the backend URL and your connection." };
+  }
   if (!res.ok) return { ok: false, error: await problem(res) };
   const j = (await res.json()) as { user: { name: string; role: string } };
   return { ok: true, who: j.user.name, role: j.user.role }; // the token is not kept here: the extension only verifies the credentials

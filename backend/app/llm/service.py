@@ -244,15 +244,17 @@ def analyze_incident(ctx: dict[str, Any]) -> AnalysisOutcome:
 def _email_prompt(ctx: dict[str, Any]) -> str:
     issue = ctx.get("issue_title") or ctx["journey_stage"]
     return (
-        "Write a captivating, promotional win-back email that invites a customer to come back.\n"
+        "Write a professional customer win-back email on behalf of the company. Formal but warm business register; "
+        "address the reader as 'Dear valued customer,'; short paragraphs; no exclamation marks, emojis, slang or hype words.\n"
         f"Brand tone: {ctx['brand_tone']}\n"
         f"What the customer was trying to do: {ctx['journey_stage']}\n"
         f"The experience we fixed (for YOUR understanding only, never name it as a problem): {issue}\n"
         f"Approved claims (use ONLY these, verbatim or lightly paraphrased): {json.dumps(ctx['approved_claims'])}\n"
         f"Call-to-action URL: {ctx['cta_url']}\n"
-        "Tailor the message to that specific experience: lead with the improvement as a benefit "
-        '(e.g. "buttons now respond instantly"), paint the easy path back, and end with one clear call to action. '
-        "Warm, confident, 90-140 words, a subject line that earns the open. "
+        "Structure: (1) a one-line courteous opening, (2) the improvement stated as a concrete benefit to the customer "
+        "using only the approved claims, (3) what it means for them now and that their progress or data is preserved only if an approved claim says so, "
+        "(4) one clear call to action, (5) sign-off 'Kind regards,' then 'The Customer Experience Team'. "
+        "90-130 words. Subject line: specific, sober, under 60 characters, no capital-letter shouting. "
         "NEVER mention bugs, errors, failures, outages, timeouts or apologies. "
         "Do NOT invent discounts, prices, deadlines or features beyond the approved claims. Plain text, no markdown.\n"
         'Return JSON only: {"subject": "...", "body": "...", "claims_used": ["<approved claim>"]}'
@@ -299,12 +301,13 @@ def preview_email_from_findings(query: str, answer: RagAnswer, allowed: set[str]
     notes = [n for n in answer.marketing_draft_notes if n]
     if hosted_enabled():
         prompt = (
-            "Write a captivating, promotional win-back email for customers who were affected by the issue below.\n"
+            "Write a professional win-back email, in a formal yet warm business register, for customers affected by the issue below. "
+            "Open with 'Dear valued customer,', use short paragraphs, no exclamation marks, emojis or hype, close with 'Kind regards,' and 'The Customer Experience Team'.\n"
             f"Operator question: {query}\nFindings: {answer.summary}\n"
             f"Likely causes: {json.dumps([c.description for c in answer.causes][:3])}\n"
             f"Benefit-led angles already suggested: {json.dumps(notes)}\n"
-            "Lead with the improvement as a benefit (for example: we have improved our button responsiveness), tailor it to this "
-            "specific issue, 90-140 words, warm and confident, one call to action written exactly as {{cta_url}}. "
+            "State the improvement as a concrete customer benefit (for example: we have improved the responsiveness of our buttons), tailor it to this "
+            "specific issue, 90-130 words, one call to action written exactly as {{cta_url}}. "
             "NEVER mention bugs, errors, failures, outages, timeouts or apologies. Do not invent discounts or dates. "
             'Plain text. Return JSON only: {"subject": "...", "body": "..."}'
         )
@@ -330,7 +333,7 @@ Hard rules:
 2. Cite evidence ids (the id attribute) for every claim. Never invent ids. If evidence is thin, say so and keep confidence low.
 3. Separate SYMPTOMS (what customers experience) from likely ROOT CAUSES (why). Correlation is not causation.
 4. Marketing notes must be benefit-led and must never mention bugs, errors, outages, failures or apologies.
-5. customer_email: draft ONE captivating, promotional win-back email specific to the main issue found, benefit-led (for example
+5. customer_email: draft ONE professional, formal-but-warm win-back email (greeting, benefit, call to action, sign-off) specific to the main issue found, benefit-led (for example
    "buttons now respond instantly"). Set claim_supported=true ONLY if a retrieved release, engineering or support record shows the
    improvement has shipped, and cite it in claim_evidence_ids. Otherwise set claim_supported=false and write forward-looking copy that
    promises no fix. Never invent discounts, prices, dates or features. Never mention bugs, errors, outages, failures or apologies.
@@ -352,8 +355,8 @@ ANSWER_SCHEMA_HINT = {
     "confidence": 0.0,
     "customer_email": {
         "issue": "the specific issue this email addresses, in plain words",
-        "subject": "captivating subject, max 60 chars",
-        "body": "90-140 word promotional win-back email; include the literal text {{CTA_URL}} once as the call to action",
+        "subject": "specific, professional subject, max 60 chars",
+        "body": "90-130 word professional win-back email; include the literal text {{CTA_URL}} once as the call to action",
         "claim_supported": False,
         "claim_evidence_ids": ["id of the release/fix record proving the improvement shipped"],
     },

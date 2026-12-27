@@ -1,10 +1,33 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 /** Small dependency-free SVG charts. Every chart has direct value labels, a legend where it has >1 series,
  *  and a collapsible data table so no information is colour-only. */
 export interface Datum { label: string; value: number; color?: string }
-export const SERIES = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
+export const SERIES = ["var(--w3-a)", "var(--w3-b)", "var(--w3-c)", "var(--c4)", "var(--c5)", "var(--c6)"];
+
+/** Smooth curve through the points; control points are clamped so a spike never dips below its neighbours. */
+export function curve(pts: [number, number][]): string {
+  if (pts.length === 0) return "";
+  const f = (v: number) => v.toFixed(1);
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
+    const c1y = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) / 6));
+    d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(c1y)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d;
+}
+
+/** Vertical fade used under lines and inside bars. */
+function Grad({ id, color, from = 0.42, to = 0, dir = "v" }: { id: string; color: string; from?: number; to?: number; dir?: "v" | "h" }) {
+  return (
+    <linearGradient id={id} x1="0" y1="0" x2={dir === "h" ? "1" : "0"} y2={dir === "h" ? "0" : "1"}>
+      <stop offset="0%" stopColor={color} stopOpacity={from} /><stop offset="100%" stopColor={color} stopOpacity={to} />
+    </linearGradient>
+  );
+}
 
 function DataTable({ data }: { data: Datum[] }) {
   return (
@@ -20,18 +43,19 @@ export function ChartCard({ title, icon, children }: { title: string; icon: Reac
 
 /** Single-series magnitude: one colour, bars anchored to the baseline. */
 export function BarChart({ data, label }: { data: Datum[]; label: string }) {
-  const W = 320, H = 170, pad = 26, max = Math.max(1, ...data.map((d) => d.value));
+  const uid = useId().replace(/:/g, ""), W = 320, H = 132, pad = 24, max = Math.max(1, ...data.map((d) => d.value));
   const bw = (W - pad) / data.length;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+        <defs><Grad id={`${uid}b`} color="var(--w3-a)" from={0.95} to={0.35} /></defs>
         <line className="grid-line" x1={pad} x2={W} y1={20} y2={20} />
         <line className="axis" x1={pad} x2={W} y1={H - 28} y2={H - 28} />
         {data.map((d, i) => {
-          const h = (d.value / max) * (H - 28 - 24), x = pad + i * bw + bw * 0.16, w = bw * 0.68;
+          const h = (d.value / max) * (H - 28 - 22), x = pad + i * bw + bw * 0.16, w = bw * 0.68;
           return (
             <g key={d.label}>
-              <rect className="bar" x={x} y={H - 28 - h} width={w} height={Math.max(h, 1)} fill="var(--bar)" style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
+              <rect className="bar" rx="4" x={x} y={H - 28 - h} width={w} height={Math.max(h, 1)} fill={`url(#${uid}b)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
               <text className="val" x={x + w / 2} y={H - 32 - h} textAnchor="middle">{d.value}</text>
               <text x={x + w / 2} y={H - 12} textAnchor="middle">{d.label}</text>
             </g>
@@ -46,16 +70,16 @@ export function BarChart({ data, label }: { data: Datum[]; label: string }) {
 /** Part-to-whole with ≤4 slices, each slice labelled in the legend with its value. */
 export function Donut({ data, label }: { data: Datum[]; label: string }) {
   const total = data.reduce((a, d) => a + d.value, 0);
-  const R = 52, C = 2 * Math.PI * R;
+  const R = 54, C = 2 * Math.PI * R;
   let off = 0;
   return (
     <>
       <div className="donut-wrap">
         <svg viewBox="0 0 140 140" role="img" aria-label={label}>
-          <circle cx="70" cy="70" r={R} fill="none" stroke="var(--bg-2)" strokeWidth="22" />
+          <circle cx="70" cy="70" r={R} fill="none" stroke="var(--bg-2)" strokeWidth="13" />
           {total > 0 && data.map((d, i) => {
             const len = (d.value / total) * C, el = (
-              <circle key={d.label} cx="70" cy="70" r={R} fill="none" stroke={d.color ?? SERIES[i % SERIES.length]} strokeWidth="22" strokeDasharray={`${Math.max(len - 2, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 70 70)"><title>{`${d.label}: ${d.value}`}</title></circle>
+              <circle key={d.label} cx="70" cy="70" r={R} fill="none" stroke={d.color ?? SERIES[i % SERIES.length]} strokeWidth="13" strokeLinecap="round" strokeDasharray={`${Math.max(len - 6, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 70 70)"><title>{`${d.label}: ${d.value}`}</title></circle>
             );
             off += len; return el;
           })}
@@ -72,17 +96,19 @@ export function Donut({ data, label }: { data: Datum[]; label: string }) {
 
 /** Ranked horizontal bars with the value written at the bar end. */
 export function HBar({ data, label }: { data: Datum[]; label: string }) {
-  const max = Math.max(1, ...data.map((d) => d.value)), rowH = 28, W = 320, lw = 96;
+  const uid = useId().replace(/:/g, ""), max = Math.max(1, ...data.map((d) => d.value)), rowH = 22, W = 320, lw = 96;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${data.length * rowH + 4}`} role="img" aria-label={label}>
+        <defs><Grad id={`${uid}h`} color="var(--w3-a)" from={0.55} to={1} dir="h" /></defs>
         {data.map((d, i) => {
           const w = (d.value / max) * (W - lw - 40);
           return (
             <g key={d.label} transform={`translate(0 ${i * rowH})`}>
-              <text x={0} y={17}>{d.label}</text>
-              <rect className="hbar" x={lw} y={4} width={Math.max(w, 1)} height={16} fill="var(--bar)" style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
-              <text className="val" x={lw + w + 6} y={17}>{d.value}</text>
+              <text x={0} y={14}>{d.label}</text>
+              <rect x={lw} y={5} width={W - lw - 40} height={9} rx="4.5" fill="var(--bg-2)" opacity=".7" />
+              <rect className="hbar" rx="4.5" x={lw} y={5} width={Math.max(w, 2)} height={9} fill={`url(#${uid}h)`} style={{ animationDelay: `${i * 70}ms` }}><title>{`${d.label}: ${d.value}`}</title></rect>
+              <text className="val" x={W - 34} y={14}>{d.value}</text>
             </g>
           );
         })}
@@ -104,11 +130,12 @@ function niceMax(v: number): number {
 
 /** Multi-series line/area chart with a crosshair tooltip, a legend that doubles as a series filter, direct end labels
  *  (≤4 series) and a data table, so identity is never colour-only. Series colours follow the series, not its rank. */
-export function TimeChart({ labels, series, band, area = false, label, height = 220, live = false, fmtX = (s: string) => s, fmtY = (v: number) => String(v), unit = "" }: {
+export function TimeChart({ labels, series, band, area = false, label, height = 168, live = false, fmtX = (s: string) => s, fmtY = (v: number) => String(v), unit = "" }: {
   labels: string[]; series: LineSeries[]; band?: Band; area?: boolean; label: string; height?: number; live?: boolean; fmtX?: (s: string) => string; fmtY?: (v: number) => string; unit?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [off, setOff] = useState<Set<string>>(new Set());
+  const uid = useId().replace(/:/g, "");
   const W = 640, H = height, L = 46, R = series.length <= 4 ? 96 : 14, T = 14, B = 26;
   const n = labels.length;
   const shown = series.filter((s) => !off.has(s.name));
@@ -120,7 +147,7 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
   const color = (s: LineSeries, i: number) => s.color ?? SERIES[i % SERIES.length];
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * max));
   const xt = n > 1 ? [0, Math.floor(n / 4), Math.floor(n / 2), Math.floor((3 * n) / 4), n - 1] : [0];
-  const path = (v: (number | null)[]) => { let d = "", pen = false; v.forEach((q, i) => { if (q === null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(q).toFixed(1)}`; pen = true; }); return d; };
+  const path = (v: (number | null)[]) => { const segs: [number, number][][] = [[]]; v.forEach((q, i) => { if (q === null) { if (segs[segs.length - 1].length) segs.push([]); return; } segs[segs.length - 1].push([x(i), y(q)]); }); return segs.filter((g) => g.length).map(curve).join(" "); };
   const bandPath = (b: Band) => { const ix = b.hi.map((_, i) => i).filter((i) => b.hi[i] !== null && b.lo[i] !== null); if (ix.length < 2) return ""; return `${ix.map((i, k) => `${k ? "L" : "M"}${x(i).toFixed(1)} ${y(b.hi[i] as number).toFixed(1)}`).join(" ")} ${[...ix].reverse().map((i) => `L${x(i).toFixed(1)} ${y(b.lo[i] as number).toFixed(1)}`).join(" ")} Z`; };
   const toggle = (name: string) => setOff((o) => { const nx = new Set(o); nx.has(name) ? nx.delete(name) : nx.add(name); return nx; });
 
@@ -143,11 +170,12 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onPointerMove={move} onPointerLeave={() => setHover(null)}>
           {ticks.map((t) => <g key={t}><line className="grid-line" x1={L} x2={W - R} y1={y(t)} y2={y(t)} /><text x={L - 6} y={y(t) + 4} textAnchor="end">{fmtY(t)}</text></g>)}
           {xt.map((i) => <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>{fmtX(labels[i] ?? "")}</text>)}
+          <defs>{series.map((sr, i) => <Grad key={sr.name} id={`${uid}g${i}`} color={color(sr, i)} from={shown.length <= 2 ? 0.34 : 0.16} />)}</defs>
           {band && <path d={bandPath(band)} fill={band.color ?? "var(--c4)"} opacity=".16"><title>{band.name}</title></path>}
           {series.map((s, i) => off.has(s.name) ? null : (
             <g key={s.name} className="tline" style={{ opacity: s.muted ? 0.5 : 1 }}>
-              {area && !s.values.includes(null) && <path d={`${path(s.values)} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z`} fill={color(s, i)} opacity=".14" />}
-              <path d={path(s.values)} fill="none" stroke={color(s, i)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
+              {(area || shown.length <= 2) && !s.values.includes(null) && <path d={`${path(s.values)} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z`} fill={`url(#${uid}g${i})`} />}
+              <path className="glow-line" d={path(s.values)} fill="none" stroke={color(s, i)} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
               {live && lastIdx(s.values) >= 0 && <circle cx={x(lastIdx(s.values))} cy={y(s.values[lastIdx(s.values)] ?? 0)} r="4" fill={color(s, i)} stroke="var(--surface)" strokeWidth="2"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite" /></circle>}
               {series.length <= 4 && lastIdx(s.values) >= 0 && <text className="end-label" x={x(lastIdx(s.values)) + 8} y={y(s.values[lastIdx(s.values)] ?? 0) + 4}>{s.name.length > 14 ? `${s.name.slice(0, 13)}…` : s.name}</text>}
             </g>
@@ -174,16 +202,56 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
   );
 }
 
-/** Tiny trend line for KPI tiles; decorative (the tile already states the number). */
-export function Spark({ values, tone = "currentColor" }: { values: number[]; tone?: string }) {
+/** Tiny gradient trend line for KPI tiles; decorative (the tile already states the number). */
+export function Spark({ values, tone = "var(--w3-a)" }: { values: number[]; tone?: string }) {
+  const uid = useId().replace(/:/g, "");
   if (values.length < 2) return null;
   const W = 100, H = 28, max = Math.max(1, ...values);
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - (v / max) * (H - 6)] as const);
-  const d = pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - (v / max) * (H - 7)] as [number, number]);
+  const d = curve(pts);
   return (
     <svg className="spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-      <path d={`${d} L${W} ${H} L0 ${H} Z`} fill={tone} opacity=".16" />
+      <defs><Grad id={`${uid}s`} color={tone} from={0.4} /></defs>
+      <path d={`${d} L${W} ${H} L0 ${H} Z`} fill={`url(#${uid}s)`} />
       <path d={d} fill="none" stroke={tone} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+}
+
+/** Compact histogram: equal-width gradient columns, the peak bin is highlighted. Labels are optional and shown at the ends. */
+export function Histogram({ values, labels, height = 64, label, unit = "" }: { values: number[]; labels?: string[]; height?: number; label: string; unit?: string }) {
+  const uid = useId().replace(/:/g, "");
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...values), W = 240, pad = 2, bw = (W - pad * (values.length - 1)) / Math.max(1, values.length);
+  const peak = values.indexOf(Math.max(...values));
+  return (
+    <div className="histo">
+      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={label} onPointerLeave={() => setHover(null)}>
+        <defs><Grad id={`${uid}a`} color="var(--w3-a)" from={0.9} to={0.25} /><Grad id={`${uid}p`} color="var(--w3-b)" from={1} to={0.4} /></defs>
+        {values.map((v, i) => {
+          const h = Math.max(2, (v / max) * (height - 4));
+          return <rect key={i} x={i * (bw + pad)} y={height - h} width={bw} height={h} rx={Math.min(3, bw / 2)} fill={`url(#${uid}${i === peak && v > 0 ? "p" : "a"})`} opacity={hover === null || hover === i ? 1 : 0.5} onPointerEnter={() => setHover(i)}><title>{`${labels?.[i] ?? i + 1}: ${v}${unit}`}</title></rect>;
+        })}
+      </svg>
+      {labels && labels.length > 1 && <div className="histo-ends"><span>{labels[0]}</span><span>{hover !== null ? <b>{labels[hover]} · {values[hover]}{unit}</b> : ""}</span><span>{labels[labels.length - 1]}</span></div>}
+    </div>
+  );
+}
+
+/** Semicircular gauge 0-100 with a gradient arc and the value in the middle. */
+export function Gauge({ value, label, caption, tone }: { value: number; label: string; caption?: string; tone?: "good" | "warn" | "bad" }) {
+  const uid = useId().replace(/:/g, "");
+  const v = Math.max(0, Math.min(100, value)), R = 40, C = Math.PI * R;
+  const t = tone ?? (v >= 75 ? "good" : v >= 45 ? "warn" : "bad");
+  const col = t === "good" ? "var(--w3-a)" : t === "warn" ? "var(--w3-b)" : "var(--w3-c)";
+  return (
+    <div className={`gauge ${t}`} role="img" aria-label={`${label}: ${Math.round(v)} out of 100`}>
+      <svg viewBox="0 0 100 58">
+        <defs><linearGradient id={`${uid}g`} x1="0" x2="1"><stop offset="0%" stopColor={col} stopOpacity=".55" /><stop offset="100%" stopColor={col} /></linearGradient></defs>
+        <path d="M10 50 A40 40 0 0 1 90 50" className="gauge-track" />
+        <path d="M10 50 A40 40 0 0 1 90 50" className="gauge-arc" stroke={`url(#${uid}g)`} strokeDasharray={C} strokeDashoffset={C * (1 - v / 100)} />
+      </svg>
+      <div className="gauge-read"><b>{Math.round(v)}</b><small>{caption ?? label}</small></div>
+    </div>
   );
 }

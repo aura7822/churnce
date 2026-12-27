@@ -22,6 +22,8 @@ export {
   PiWarning as IconWarn,
   PiInfo as IconInfo,
   PiTrash as IconTrash,
+  PiArrowUpRight as IconGo,
+  PiDotsSixVertical as IconGrip,
   PiFloppyDisk as IconSave,
   PiEye as IconEye,
   PiEyeSlash as IconRedact,

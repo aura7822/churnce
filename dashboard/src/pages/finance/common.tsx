@@ -25,3 +25,14 @@ export function Section({ id, title, lede, children, actions }: { id?: string; t
     </section>
   );
 }
+
+export function adjustmentForFailure(reason: string): string {
+  const key = reason.toLowerCase().replace(/[_-]+/g, " ");
+  if (/insufficient|funds|balance/.test(key)) return "Offer an alternative payment method and review retry timing; avoid repeated retries that cannot change the available balance.";
+  if (/timeout|network|unavailable|gateway/.test(key)) return "Check provider uptime and response latency, then test a fallback route and idempotent retry handling.";
+  if (/auth|3ds|verification|challenge/.test(key)) return "Review authentication handoff and challenge completion on mobile; reduce avoidable steps without weakening required security.";
+  if (/expired|invalid|card/.test(key)) return "Check payment-detail validation and card-update flows; verify the processor's decline code before changing routing.";
+  if (/declin|issuer|do not honor/.test(key)) return "Segment issuer declines by method and provider, then test a targeted retry or alternative method against a control group.";
+  return "Break this reason down by provider, payment method, and retryability; verify the underlying processor code before changing checkout or routing.";
+}
+
