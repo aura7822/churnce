@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from ..config import get_settings
 from ..enums import ACTION_TYPES, LIFECYCLE_STAGES, PRIORITIES
+from .. import rust_core
 from . import rules
 from .schemas import EmailDraft, IncidentAnalysis, RagAnswer
 
@@ -128,6 +129,15 @@ def _call_nvidia(system: str, prompt: str) -> str:
 
 
 def _generate(system: str, prompt: str) -> tuple[str, str]:
+    # The Rust engine (when built and keyed) makes the hosted call; provider failures surface as errors exactly as before.
+    if settings.llm_provider in ("gemini", "nvidia"):
+        model, base = (settings.gemma_model, settings.gemini_base_url) if settings.llm_provider == "gemini" else (settings.nvidia_llm_model, settings.nvidia_base_url)
+        try:
+            via_rust = rust_core.generate(settings.llm_provider, system, prompt, model=model, base_url=base, thinking_level=settings.gemma_thinking_level)
+        except rust_core.EngineError as exc:
+            raise RuntimeError(str(exc)) from exc
+        if via_rust:
+            return via_rust
     if settings.llm_provider == "gemini" and settings.gemini_api_key:
         return _call_gemini(system, prompt), f"{settings.gemma_model} (Gemini API)"
     if settings.llm_provider == "nvidia" and settings.nvidia_api_key:

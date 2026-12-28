@@ -14,6 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from . import chunk_queue as cq
+from . import rust_core
 from .audit import audit
 from .config import get_settings
 from .database import notify
@@ -226,14 +227,25 @@ def pending_rows(db: Session, org_id: str, site_session_ids: Iterable[str] | Non
     return list(db.scalars(q.limit(500)).all())
 
 
+def _plan(items: list[cq.QItem], st: dict, now) -> tuple[list[cq.QItem], list[str], list[str], dict[str, int]]:
+    """Order, active/waiting split and ETAs. The Rust engine does this when it is available; Python is the fallback and the reference."""
+    got = rust_core.plan_queue(items, st["algorithm"], st["slots"], st["review_seconds"], now)
+    if got:
+        by_id = {i.id: i for i in items}
+        if set(got["order"]) == set(by_id) and len(got["order"]) == len(by_id):
+            return [by_id[i] for i in got["order"]], got["active"], got["waiting"], {k: int(v) for k, v in got["eta"].items()}
+    ranked = cq.rank(items, st["algorithm"], now)
+    active, waiting = cq.split_active(ranked, st["slots"])
+    return ranked, active, waiting, cq.eta_seconds(ranked, st["slots"], st["review_seconds"])
+
+
 def ranked_queue(db: Session, org_id: str, rows: list[Chunk] | None = None) -> tuple[list[Chunk], dict]:
     """Queue order for the pending chunks plus the settings and per-chunk extras the dashboard shows."""
     st = queue_settings(db, org_id)
     rows = pending_rows(db, org_id) if rows is None else rows
     now = utcnow()
-    ranked = cq.rank([_qitem(c) for c in rows], st["algorithm"], now)
+    ranked, _, _, eta = _plan([_qitem(c) for c in rows], st, now)
     by_id = {c.id: c for c in rows}
-    eta = cq.eta_seconds(ranked, st["slots"], st["review_seconds"])
     st = {**st, "eta": eta, "manual": any(c.manual_rank is not None for c in rows)}
     return [by_id[i.id] for i in ranked], st
 
@@ -246,8 +258,7 @@ def rebalance(db: Session, org_id: str) -> None:
         return
     st = queue_settings(db, org_id)
     now = utcnow()
-    ranked = cq.rank([_qitem(c) for c in rows], st["algorithm"], now)
-    _, waiting = cq.split_active(ranked, st["slots"])
+    _, _, waiting, _ = _plan([_qitem(c) for c in rows], st, now)
     wait_ids = set(waiting)
     for c in rows:
         if c.id in wait_ids:

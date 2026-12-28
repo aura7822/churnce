@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     nvidia_rerank_url: str = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nv-rerankqa-mistral-4b-v3/reranking"
     nvidia_rerank_model: str = "nv-rerank-qa-mistral-4b:1"
 
+    # Rust compute engine (backend/engine-rs). The key gates every call; without one the engine is skipped and Python runs instead.
+    churnce_engine_key: str = ""
+    engine_enabled: bool = True
+    engine_timeout_seconds: float = 90.0
+
     # Reasoning
     llm_provider: str = "rules"  # rules | gemini | nvidia
     gemini_api_key: str = ""

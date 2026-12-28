@@ -99,34 +99,34 @@
   --bg-grad: linear-gradient(135deg, #1a0b2e 0%, #231040 55%, #2e1247 100%);
 }
 
-/* ───────── Neutral theme: pitch black + black accent + Ember orange ───────── */
+/* ───────── Neutral theme: pitch black + Arctic blue + Ember orange ───────── */
 :root[data-theme="neutral"] {
   color-scheme: dark;
-  --cream: #f4f7f8; --cream-hi: #ffffff; --cream-lo: #d4d8da;
-  --sage: #000000; --sage-hi: #1a1a1a; --sage-lo: #000000;
+  --cream: #9fd4f2; --cream-hi: #c7e7f7; --cream-lo: #78b7d8;
+  --sage: #748f9a; --sage-hi: #9fd4f2; --sage-lo: #4f6872;
   --wine: #181a1f; --wine-hi: #25282e; --wine-lo: #111216; --wine-deep: #0b0c0e;
 
   --bg: #0b0c0e; --bg-2: #111318; --surface: #17191e; --surface-hi: #20242a;
-  --line: rgba(0, 0, 0, 0.16); --line-strong: rgba(0, 0, 0, 0.38);
+  --line: rgba(159, 212, 242, 0.16); --line-strong: rgba(159, 212, 242, 0.38);
   --ink: #f4f7f8; --text: #f4f7f8; --muted: #b9c6cc; --faint: #93a2a8;
 
-  --teal: #000000; --teal-deep: #000000;
+  --teal: #9fd4f2; --teal-deep: #78b7d8;
   --amber: #f25c1f; --amber-deep: #c84310;
-  --blue: #000000; --blue-deep: #000000;
+  --blue: #9fd4f2; --blue-deep: #78b7d8;
   --red: #ff7651; --red-deep: #c9431a;
   --green: #83c7a2; --violet: #b8a4d9;
 
-  --accent-text: #000000;
+  --accent-text: #9fd4f2;
   --on-light: #0b0c0e;
   --bar: #f25c1f;
-  --metric: #000000;
+  --metric: #9fd4f2;
   --tile-metric: #f25c1f;
-  --c1: #f25c1f; --c2: #000000; --c3: #dca62b; --c4: #000000; --c5: #83c7a2; --c6: #b8a4d9;
+  --c1: #f25c1f; --c2: #9fd4f2; --c3: #dca62b; --c4: #78b7d8; --c5: #83c7a2; --c6: #b8a4d9;
   --neu-out: 6px 6px 0 rgba(0, 0, 0, 0.55);
   --neu-out-sm: 3px 3px 0 rgba(0, 0, 0, 0.55);
-  --neu-in: inset 2px 2px 6px rgba(0, 0, 0, 0.72), inset -2px -2px 4px rgba(0, 0, 0, 0.05);
+  --neu-in: inset 2px 2px 6px rgba(0, 0, 0, 0.72), inset -2px -2px 4px rgba(159, 212, 242, 0.05);
   --glass: rgba(11, 12, 14, 0.78); --glass-strong: rgba(23, 25, 30, 0.88);
-  --glass-line: rgba(0, 0, 0, 0.22);
+  --glass-line: rgba(159, 212, 242, 0.22);
   --bg-grad: linear-gradient(135deg, #0b0c0e 0%, #111318 55%, #17191e 100%);
 }
 
@@ -148,12 +148,12 @@
 :root[data-theme="neutral"] .ratio-val,
 :root[data-theme="neutral"] .ci-metric b,
 :root[data-theme="neutral"] .plan-price,
-:root[data-theme="neutral"] .fb-avg { text-shadow: 0 1px 0 #000, 0 0 12px rgba(0, 0, 0, 0.14); }
+:root[data-theme="neutral"] .fb-avg { text-shadow: 0 1px 0 #000, 0 0 12px rgba(159, 212, 242, 0.14); }
 
 :root[data-theme="neutral"] .k-value .num,
 :root[data-theme="neutral"] .num,
 :root[data-theme="neutral"] .ci-metric b,
-:root[data-theme="neutral"] .ratio-val { color: #000000; }
+:root[data-theme="neutral"] .ratio-val { color: #9fd4f2; }
 
 :root[data-theme="neutral"] .k-value em,
 :root[data-theme="neutral"] .delta.up,

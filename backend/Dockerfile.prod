@@ -4,6 +4,13 @@
 #   docker run --env-file .env -p 8000:8000 churnce-api
 # The local-development image (with Postgres via compose) stays in backend/Dockerfile.
 
+# ── Stage 0: Rust binaries (standard library only, so no registry access is needed) ──
+FROM rust:1-slim AS rust
+WORKDIR /rs
+COPY engine-rs ./engine-rs
+COPY analyser-rs ./analyser-rs
+RUN cargo build --release --manifest-path engine-rs/Cargo.toml && cargo build --release --manifest-path analyser-rs/Cargo.toml
+
 # ── Stage 1: build wheels so the runtime image carries no compilers or pip cache ──
 FROM python:3.12-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -20,6 +27,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000 \
     APP_ENV=production \
     SEED_DEMO=false
+
+# curl carries the engine's HTTPS calls to the model providers (the key is handed over on stdin, never in argv).
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=rust /rs/engine-rs/target/release/churnce-engine /usr/local/bin/churnce-engine
+COPY --from=rust /rs/analyser-rs/target/release/churnce-analyser /usr/local/bin/churnce-analyser
 
 WORKDIR /srv
 COPY --from=builder /wheels /wheels
