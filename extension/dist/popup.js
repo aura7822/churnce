@@ -1,5 +1,8 @@
 // src/shared/config.ts
-var DEFAULTS = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
+var BUILD_KEY = true ? "" : "";
+var BUILD_BACKEND = "" ? "" : "https://churnce.onrender.com";
+var BUILD_DASH = "" ? "" : "https://churnce.vercel.app/";
+var DEFAULTS = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
 async function loadSettings() {
   const got = await chrome.storage.local.get("settings");
   return { ...DEFAULTS, ...got.settings };
@@ -23,57 +26,138 @@ function hostOf(origin) {
   }
 }
 
-// src/shared/trial.ts
-function formatCountdown(ms) {
-  const t = Math.max(0, Math.floor(ms / 1e3));
-  const p = (n) => String(n).padStart(2, "0");
-  return `${p(Math.floor(t / 3600))}:${p(Math.floor(t % 3600 / 60))}:${p(t % 60)}`;
+// src/shared/linkview.ts
+var NONE = { connected: false, killed: false, suspended: false, rtt_ms: null, last_beat: null, error: null };
+async function readLink() {
+  return { ...NONE, ...(await chrome.storage.local.get("link")).link };
 }
+function describeLink(l, now = Date.now()) {
+  const age = l.last_beat ? (now - Date.parse(l.last_beat)) / 1e3 : Infinity;
+  const detail = l.last_beat ? `Last contact ${age < 5 ? "just now" : age < 90 ? `${Math.round(age)} s ago` : new Date(l.last_beat).toLocaleTimeString()}` : "No contact yet";
+  if (l.killed) return { tone: "bad", text: "Paused by administrator", detail: "All activity is stopped until the dashboard is restored." };
+  if (l.suspended) return { tone: "bad", text: "Website stopped", detail: "An administrator stopped this website's activity." };
+  if (l.connected && age <= 75) return { tone: "on", text: "Connected to dashboard", detail };
+  if (l.error) return { tone: "bad", text: "Not connected", detail: l.error };
+  return { tone: "", text: l.last_beat ? "Connection idle" : "Not connected yet", detail };
+}
+function paintLink(l, ids) {
+  const d = describeLink(l);
+  const g = (id) => document.getElementById(id);
+  const led = g(ids.led);
+  if (led) led.className = `led ${d.tone}`;
+  const t = g(ids.text);
+  if (t) t.textContent = d.text;
+  const r = ids.rtt && g(ids.rtt);
+  if (r) r.textContent = l.rtt_ms ? `${l.rtt_ms} ms` : "\u2013 ms";
+  const dt = ids.detail && g(ids.detail);
+  if (dt) dt.textContent = d.detail;
+}
+
+// src/shared/sitetype.ts
+var SITE_TYPES = {
+  commercial: "Commercial / e-commerce",
+  educational: "Educational",
+  government: "Government / public sector",
+  nonprofit: "Non-profit / NGO",
+  news_media: "News and media",
+  healthcare: "Healthcare",
+  finance: "Banking and finance",
+  technology: "Technology / SaaS",
+  community: "Social / community",
+  entertainment: "Entertainment and gaming",
+  travel: "Travel and hospitality",
+  personal: "Personal / portfolio",
+  other: "Other"
+};
 
 // src/popup/popup.ts
 var $ = (id) => document.getElementById(id);
 var tick;
+async function detected() {
+  return (await chrome.storage.local.get("detected")).detected ?? null;
+}
 async function render() {
   const s = await loadSettings();
-  const { status, queue, siteState } = await chrome.storage.local.get(["status", "queue", "siteState"]);
-  const states = siteState ?? {};
-  const consented = monitoringAllowed(s.consent);
-  const ready = !!s.ingestKey && s.origins.length > 0 && consented;
-  $("led").className = `led ${s.monitoring && ready ? status?.ok === false ? "bad" : "on" : ""}`;
-  $("stateText").textContent = s.monitoring ? "Monitoring" : "Off";
-  const rtt = s.origins.map((o) => states[o]?.rtt_ms).find(Boolean);
-  $("rtt").textContent = rtt ? `ping ${rtt} ms` : "ping \u2013 ms";
+  const d = await detected();
+  const { status, queue } = await chrome.storage.local.get(["status", "queue"]);
+  const link = await readLink();
+  paintLink(link, { led: "led", text: "linkText" });
+  paintLink(link, { led: "led2", text: "conText", rtt: "rtt", detail: "beatLine" });
+  $("noSite").hidden = !!d;
+  $("siteBlock").hidden = !d;
+  if (d) {
+    const auto = d.auto ?? d.type;
+    $("host").textContent = d.host;
+    $("siteTitle").textContent = d.title;
+    $("detected").replaceChildren(Object.assign(document.createElement("span"), { className: "big", textContent: SITE_TYPES[d.type] }));
+    $("conf").textContent = d.auto && d.auto !== d.type ? "chosen by you" : d.confidence ? `${Math.round(d.confidence * 100)}% sure` : "low confidence";
+    $("why").textContent = d.auto && d.auto !== d.type ? `You changed this. Churnce first detected: ${SITE_TYPES[auto]}.` : d.reasons.length ? `Because it ${d.reasons.join("; ")}.` : "";
+    const sel = $("typeSel");
+    if (!sel.options.length) for (const [k, v] of Object.entries(SITE_TYPES)) sel.add(new Option(v, k));
+    sel.value = d.type;
+    $("typeGrid").replaceChildren(...Object.keys(SITE_TYPES).map((k) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `type-chip ${k === d.type ? "on" : ""} ${k === auto ? "auto" : ""}`;
+      b.textContent = SITE_TYPES[k];
+      b.setAttribute("aria-pressed", String(k === d.type));
+      b.onclick = () => void setType(k);
+      return b;
+    }));
+  }
+  const consented = monitoringAllowed(s.consent), ready = !!s.ingestKey && s.origins.length > 0 && consented;
+  $("monText").textContent = s.monitoring ? "Monitoring on" : "Monitoring off";
   $("toggle").textContent = s.monitoring ? "Turn off" : "Turn on";
   $("toggle").disabled = !ready && !s.monitoring;
-  $("sites").textContent = !s.origins.length ? "No authorised sites yet. Add one in settings." : consented ? "" : "Owner consent not granted yet. Open settings to grant permissions.";
-  $("siteList").replaceChildren(...s.origins.map((o) => {
-    const st = states[o];
-    const row = document.createElement("div");
-    row.className = "site-row";
-    const name = document.createElement("span");
-    name.className = "mono";
-    name.textContent = hostOf(o) ?? o;
-    const pill = document.createElement("span");
-    const ends = st?.premium.trial_ends_at ? Date.parse(st.premium.trial_ends_at) : NaN;
-    const label = st?.premium.active ? st.premium.source === "trial" && Number.isFinite(ends) ? `trial ${formatCountdown(ends - Date.now())}` : "premium" : "free";
-    pill.className = `pill ${st?.premium.active ? "ok" : ""}`;
-    pill.textContent = `${label}${st ? ` \xB7 ${st.capture.state}` : ""}`;
-    row.append(name, pill);
-    return row;
-  }));
+  $("sites").textContent = !s.origins.length ? "No website connected yet. Press Configure to set one up." : consented ? `${s.origins.map((o) => hostOf(o) ?? o).join(", ")} connected.` : "Accept the terms in setup to start monitoring.";
   $("status").textContent = status ? `${status.message} (${new Date(status.at).toLocaleTimeString()})` : "Nothing sent yet.";
   $("queue").textContent = `${queue?.length ?? 0} event(s) waiting to send`;
   document.body.classList.remove("loading");
 }
+async function setType(t) {
+  const d = await detected();
+  if (!d) return;
+  await chrome.storage.local.set({ detected: { ...d, auto: d.auto ?? d.type, type: t } });
+  const s = await loadSettings();
+  if (s.origins.includes(d.origin)) await chrome.runtime.sendMessage({ kind: "site:enrol", origin: d.origin, siteType: t, title: d.title });
+  await render();
+}
+$("typeSel").addEventListener("change", (e) => void setType(e.target.value));
+$("configure").addEventListener("click", async () => {
+  const d = await detected();
+  location.href = `settings.html${d ? `?origin=${encodeURIComponent(d.origin)}&type=${d.type}&title=${encodeURIComponent(d.title.slice(0, 80))}` : ""}`;
+});
+$("loginBtn").addEventListener("click", async () => {
+  window.open((await loadSettings()).dashboardUrl, "_blank", "noopener");
+});
 $("toggle").addEventListener("click", async () => {
   const s = await loadSettings();
   await saveSettings({ monitoring: !s.monitoring });
   await chrome.runtime.sendMessage({ kind: "sync" });
   await render();
 });
-$("settings").addEventListener("click", () => void chrome.runtime.openOptionsPage());
+$("ping").addEventListener("click", async () => {
+  const out = $("pingOut"), btn = $("ping");
+  btn.disabled = true;
+  out.textContent = "Pinging the dashboard\u2026";
+  const d = await detected();
+  const r = await chrome.runtime.sendMessage({ kind: "site:ping", origin: d?.origin });
+  out.textContent = r.ok ? `Pong in ${r.rtt_ms} ms` : r.error ?? "No answer";
+  btn.disabled = false;
+  await render();
+});
 chrome.storage.onChanged.addListener(() => void render());
-tick = setInterval(() => void render(), 1e3);
+async function keepAlive() {
+  const s = await loadSettings();
+  if (s.origins.length) await chrome.runtime.sendMessage({ kind: "site:heartbeat" });
+  else {
+    const d = await detected();
+    if (d) await chrome.runtime.sendMessage({ kind: "site:ping", origin: d.origin });
+  }
+}
+void keepAlive();
+tick = setInterval(() => void keepAlive(), 1e4);
+setInterval(() => void render(), 1e3);
 window.addEventListener("pagehide", () => clearInterval(tick));
 void render();
 //# sourceMappingURL=popup.js.map

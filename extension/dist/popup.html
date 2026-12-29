@@ -1,20 +1,32 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce®</title><link rel="stylesheet" href="ui.css"><style>
-html, body { width:420px; height:600px; min-height:600px; max-height:600px; overflow:hidden; }
-body { margin:0; }
-main { width:420px; height:600px; max-height:600px; overflow-y:auto; padding:0; gap:0; border:3px solid var(--brutal-black); }
-.pop-top{background:var(--moss);color:#fdf3e4;padding:16px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--brutal-black)}.pop-top h1{color:#fdf3e4}.pop-top .note{color:#d9e5dd}.pop-top .logo { width:44px; height:44px; display:grid; place-items:center; flex:none; }
-.pop-body{padding:14px;display:grid;gap:12px;background: var(--surface);}.site-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--well);padding:10px 12px;flex-wrap:wrap;border:2px solid var(--brutal-black);box-shadow:3px 3px 0 var(--brutal-black);}.pop-foot{padding:0 14px 14px;display:grid;gap:10px;border-top:3px solid var(--brutal-black);padding-top:12px;}
-</style></head>
-<body class="loading"><div class="load-bar" aria-hidden="true"><i></i></div>
-<main>
-  <div class="pop-top"><span class="logo"><img src="favicon.svg" alt="" /></span><div><h1>Churnce®</h1><p class="note"><i class="led" id="led"></i><span id="stateText">Off</span> · <span id="rtt">ping – ms</span></p></div></div>
-  <div class="pop-body">
-    <div class="row"><b>Monitoring</b><button id="toggle" class="accent">Turn on</button></div>
-    <p id="sites" class="note"></p>
-    <div id="siteList" class="stack"></div>
-    <p id="status" class="note"></p>
-    <p id="queue" class="note"></p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce®</title><link rel="stylesheet" href="ui.css"></head>
+<body class="loading"><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol><symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M17 6l3 3M14 9l2 2"/></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol><symbol id="i-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol></defs></svg>
+<div class="load-bar" aria-hidden="true"><i></i></div>
+<main class="shell"><header class="topbar"><div class="brand"><span class="logo"><img src="favicon.svg" alt="" /></span><div><h1>Churnce®</h1><p class="note">Website intelligence, with consent</p></div></div>
+<div class="row" style="gap:8px"><span class="linkchip" id="linkChip"><i class="led" id="led"></i><span id="linkText">Checking…</span></span><button type="button" class="accent" id="loginBtn"><svg><use href="#i-user"/></svg>Login</button></div></header>
+<section class="card hero" aria-label="Detected website type">
+  <div class="head"><span class="ico"><svg><use href="#i-globe"/></svg></span><h2>Detected website type</h2><span class="step-no" id="conf">–</span></div>
+  <div id="noSite" class="note" hidden>Open Churnce from a website tab (click the toolbar icon while on the site) and it will detect what kind of site it is.</div>
+  <div id="siteBlock" hidden>
+    <p class="mono host" id="host">–</p><p class="note" id="siteTitle"></p>
+    <div class="detected" id="detected" aria-live="polite"></div>
+    <p class="note" id="why"></p>
+    <label>Not right? Change the website type<select id="typeSel"></select></label>
+    <div class="type-grid" id="typeGrid" role="group" aria-label="Website types"></div>
+    <div class="row"><button type="button" id="configure" class="accent"><svg><use href="#i-gear"/></svg>Configure</button><span class="note">Takes you to a short guided setup.</span></div>
   </div>
-  <div class="pop-foot"><button id="settings" class="secondary">Settings, consent and plans</button><p class="note">Only sites you authorise are observed. No keystrokes, passwords or form contents are collected.</p></div>
+</section>
+<div class="grid">
+<section class="card s6" aria-label="Connection to the dashboard">
+  <div class="head"><span class="ico"><svg><use href="#i-signal"/></svg></span><h2>Dashboard connection</h2></div>
+  <div class="row"><span><i class="led" id="led2"></i><b id="conText">Checking…</b></span><span class="chip" id="rtt">– ms</span></div>
+  <p class="note" id="beatLine">–</p>
+  <div class="row"><button type="button" id="ping"><svg><use href="#i-bolt"/></svg>Send ping</button><span class="note" id="pingOut" role="status" aria-live="polite"></span></div>
+</section>
+<section class="card s6" aria-label="Monitoring">
+  <div class="head"><span class="ico"><svg><use href="#i-shield"/></svg></span><h2>Monitoring</h2></div>
+  <div class="row"><b id="monText">Off</b><button id="toggle" class="secondary">Turn on</button></div>
+  <p class="note" id="sites"></p><p class="note" id="status"></p><p class="note" id="queue"></p>
+</section></div>
+<p class="note foot">Only sites you authorise are observed. No keystrokes, passwords, card numbers or form contents are ever collected.</p>
 </main><script type="module" src="popup.js"></script></body></html>
