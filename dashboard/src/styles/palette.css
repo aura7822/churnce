@@ -40,7 +40,7 @@
   --btn-bg: #B6E4FC; --btn-hi: #D8F1FF; --btn-lo: #588CAC; --btn-fg: #00142A; --btn-hover: #8FC5E2;
   --acc-bg: #F1554A; --acc-hi: #FF8177; --acc-lo: #C54138; --acc-fg: #00142A; --acc-hover: #FF6A5F;
   --w3-a: #B6E4FC; --w3-b: #F1554A; --w3-c: #8FC5E2;
-  --curve-highlight: #FF006E; --throughput-events: #FF006E; --throughput-chunks: #FF006E; --activity-line: #FF006E;
+  --curve-highlight: #F1554A; --throughput-events: #F1554A; --throughput-chunks: #F1554A; --activity-line: #F1554A;
   --w3-grad: linear-gradient(135deg, #B6E4FC, #F1554A); --w3-hair: linear-gradient(135deg, #B6E4FC, #F1554A);
   --w3-primary: #F1554A; --w3-cyan: #B6E4FC; --w3-magenta: #F1554A;
   --w3-grad-soft: linear-gradient(120deg, rgba(182,228,252,.18), rgba(241,85,74,.12));
