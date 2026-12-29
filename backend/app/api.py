@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import chunk_queue, analyser, emailhub, finance, siteid, workspace, action_engine, chunk_pipeline, communications, database, demo, feedback, resolutions
+from . import siteops, chunk_queue, analyser, emailhub, finance, siteid, workspace, action_engine, chunk_pipeline, communications, database, demo, feedback, resolutions
 from .audit import audit
 from .collector import EventBatch, IngestResult, ingest_events
 from .config import get_settings
@@ -43,6 +43,7 @@ settings = get_settings()
 router = APIRouter(prefix="/api/v1")
 router.include_router(workspace.router)
 router.include_router(siteid.router)
+router.include_router(siteops.router)
 router.include_router(finance.router)
 router.include_router(emailhub.router)
 router.include_router(analyser.router)
@@ -252,6 +253,7 @@ def me(p: Principal = Depends(current_principal), db: Session = Depends(get_db))
 @router.post("/events", response_model=IngestResult)
 def post_events(batch: EventBatch, cfg: MonitoringConfig = Depends(ingest_config), db: Session = Depends(get_db)):
     limiter.check(f"ingest:{cfg.id}", settings.ingest_rate_limit)
+    siteops.guard_ingest(db, cfg, batch.site_host)
     result = ingest_events(db, cfg, batch)
     workspace.record_ingest(db, cfg, batch.events, result.accepted, result.rejected, batch.site_host)
     db.commit()

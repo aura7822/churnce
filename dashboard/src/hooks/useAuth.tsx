@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setUnauthorizedHandler, tokenStore } from "../services/api";
 import { socket } from "../services/socket";
-import type { Me, Role } from "../types";
+import type { Me } from "../types";
 
 interface AuthCtx {
   me: Me | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginSite: (websiteId: string, password: string, role: Role) => Promise<void>;
+  loginSite: (websiteId: string, password: string) => Promise<void>;
   loginWithToken: (token: string) => Promise<void>;
   logout: () => void;
   can: (perm: string) => boolean;
@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!tokenStore.get()) return;
-    api.me().then((m) => { setMe(m); socket.start(); }).catch(() => tokenStore.clear()).finally(() => setLoading(false));
+    api.me().then((m) => { setMe(m); socket.start(); }).catch((e: { status?: number }) => { if (e?.status !== 423) tokenStore.clear(); }).finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -38,8 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     socket.start();
   }, []);
 
-  const loginSite = useCallback(async (websiteId: string, password: string, role: Role) => {
-    const r = await api.siteLogin(websiteId.trim(), password.trim(), role);
+  const loginSite = useCallback(async (websiteId: string, password: string) => {
+    const r = await api.siteLogin(websiteId.trim(), password.trim());
     tokenStore.set(r.token);
     setMe(await api.me());
     socket.start();

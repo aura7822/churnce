@@ -12,7 +12,12 @@ export interface Settings {
   dashboardUrl: string;
 }
 
-export const DEFAULTS: Settings = { backendUrl: "https://churnce.onrender.com", ingestKey: "", origins: [], monitoring: false, consent: null, dashboardUrl: "https://churnce.vercel.app/" };
+/** Injected by build.mjs from CHURNCE_INGEST_KEY / CHURNCE_BACKEND_URL / CHURNCE_DASHBOARD_URL so a fresh install already knows where to connect. */
+declare const __CHURNCE_INGEST_KEY__: string; declare const __CHURNCE_BACKEND_URL__: string; declare const __CHURNCE_DASHBOARD_URL__: string;
+const BUILD_KEY = typeof __CHURNCE_INGEST_KEY__ === "string" ? __CHURNCE_INGEST_KEY__ : "";
+const BUILD_BACKEND = typeof __CHURNCE_BACKEND_URL__ === "string" && __CHURNCE_BACKEND_URL__ ? __CHURNCE_BACKEND_URL__ : "https://churnce.onrender.com";
+const BUILD_DASH = typeof __CHURNCE_DASHBOARD_URL__ === "string" && __CHURNCE_DASHBOARD_URL__ ? __CHURNCE_DASHBOARD_URL__ : "https://churnce.vercel.app/";
+export const DEFAULTS: Settings = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
 
 export async function loadSettings(): Promise<Settings> {
   const got = await chrome.storage.local.get("settings");

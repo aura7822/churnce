@@ -85,7 +85,7 @@ def register(body: RegisterIn, cfg: MonitoringConfig = Depends(ingest_config), d
 class SiteLoginIn(BaseModel):
     website_id: str = Field(min_length=4, max_length=20)
     password: str = Field(min_length=6, max_length=64)
-    role: str = Field(max_length=40)
+    role: str = Field(default="", max_length=40)  # optional now: the role is read from the credential
 
 
 @router.post("/auth/site-login")
@@ -95,6 +95,34 @@ def site_login(body: SiteLoginIn, request: Request, db: Session = Depends(get_db
     code = body.website_id.strip().upper()
     limiter.check(f"slogin-ip:{client_ip(request)}", settings.login_rate_limit)
     limiter.check(f"slogin-id:{code}", settings.login_rate_limit)
+    from .models import ConnectedSite as _CS, SiteCredential
+    from .siteops import site_plan, system_state
+
+    cred = db.scalar(select(SiteCredential).where(SiteCredential.website_code == code))
+    if cred:  # per-role credential: the role is detected from the website id, the site's name comes from its identity
+        if not verify_password(body.password.strip().upper(), cred.password_hash):
+            raise HTTPException(401, "Incorrect website ID or password")
+        if system_state(db)["killed"]:
+            raise HTTPException(423, "The system has been halted by an administrator. It will reload when it is restored.")
+        csite = db.get(_CS, cred.site_id)
+        if csite.status != "active":
+            raise HTTPException(403, f"This website is {csite.status}. Contact the administrator.")
+        ident = ident_for(db, csite.id)
+        email = f"site+{code.lower()}+{cred.role}@sites.churnce.local"
+        user = db.scalar(select(User).where(User.email == email))
+        label = f"{ident.name if ident else csite.host} ({ident.owner_name if ident else 'owner'})"[:120]
+        if not user:
+            user = User(org_id=csite.org_id, email=email, name=label, role=cred.role, password_hash=hash_password(secrets.token_urlsafe(32)))
+            db.add(user)
+            db.flush()
+        user.name, user.role, user.active = label, cred.role, True
+        audit(db, csite.org_id, f"site:{csite.host}", "site_login", "site", csite.id, None, cred.role)
+        feed.add(csite.org_id, csite.host, "log", "INFO", f"Sign-in as {cred.role.replace('_', ' ')}")
+        org = db.get(Organization, csite.org_id)
+        db.commit()
+        return {"token": create_token(user, (csite.host, code)), "scope": {"site_host": csite.host, "website_id": code, "name": ident.name if ident else csite.host, "owner_name": ident.owner_name if ident else ""},
+                "user": {"id": user.id, "name": user.name, "email": user.email, "role": cred.role}, "organization": {"id": org.id, "name": org.name}, "environment": "production",
+                "site": {"website_id": code, "host": csite.host, "name": ident.name if ident else csite.host, "owner_name": ident.owner_name if ident else "", "role": cred.role, "plan": site_plan(csite)}, "signed_in_at": iso(utcnow())}
     ident = db.scalar(select(SiteIdentity).where(SiteIdentity.website_code == code))
     if not ident or not ident.password_hash:
         _dummy = _dummy or hash_password("x")

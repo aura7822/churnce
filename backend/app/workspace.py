@@ -167,7 +167,10 @@ def heartbeat(body: HeartbeatIn, cfg: MonitoringConfig = Depends(ingest_config),
     domains = [d.lower() for d in (cfg.authorized_domains or [])]
     if not host or not any(host == d or (d.startswith("*.") and host.endswith(d[1:])) for d in domains):
         raise HTTPException(403, "That domain is not authorised for this tenant")
+    from .siteops import _check_site_usable, pending_ping, system_state
     site = _site(db, cfg.org_id, host)
+    if site.status in ("blacklisted", "clobbered"):
+        _check_site_usable(site)
     site.last_seen = utcnow()
     changed_monitoring = site.monitoring != body.monitoring
     site.monitoring = body.monitoring
@@ -188,7 +191,8 @@ def heartbeat(body: HeartbeatIn, cfg: MonitoringConfig = Depends(ingest_config),
     capture = capture_state(db, cfg.org_id)["state"]
     premium = premium_blob(db, cfg.org_id, host)
     db.commit()
-    return {"ok": True, "site_id": site.id, "role": site.role, "access_enabled": site.access_enabled, "premium": premium, "finance_capture": capture, **ser_identity(ident)}
+    return {"ok": True, "site_id": site.id, "role": site.role, "access_enabled": site.access_enabled, "premium": premium, "finance_capture": capture, **ser_identity(ident),
+            "killed": system_state(db)["killed"], "suspended": site.status == "suspended", "site_type": site.site_type, "ping_id": pending_ping(db, site), "server_time": iso(utcnow())}
 
 
 class AccessIn(BaseModel):

@@ -30,6 +30,9 @@ META_ALLOWED = {
     "step",
     "endpoint",
     "attempt",
+    "ttfb_ms", "lcp_ms", "cls", "load_ms", "dom_nodes", "resources", "js_errors", "scroll_depth", "dwell_ms",
+    "device", "viewport", "connection", "referrer_kind", "lang",
+    "price", "currency", "cart_items", "product_count", "has_checkout", "payment_methods",
     "reason",
 }
 OUTCOMES = {"success", "ok", "timeout", "error", "failure", "no_results", "validation_failure", "abandoned"}

@@ -409,3 +409,25 @@ h1, h2 { letter-spacing: -.01em; }
 }
 @media (max-width: 560px) { .film-pane .film-kicker { display: none; } .film-btn { width: 40px; min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .film-chapters u { transition: none; } }
+
+/* ── Real-world pack: plans, kill switch, admin sites ── */
+.plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } @media (max-width: 980px) { .plan-grid { grid-template-columns: 1fr; } }
+.plan-card { border: 2px solid var(--line-strong); background: var(--surface); padding: 18px; display: grid; gap: 12px; align-content: start; }
+.plan-card.current { border-color: var(--sage); border-width: 3px; }
+.plan-card.gold { background: var(--surface-hi); }
+.plan-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .plan-card h3 { font-size: 22px; }
+.plan-feats { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; } .plan-feats li { display: flex; gap: 8px; align-items: flex-start; } .plan-feats svg { flex: none; margin-top: 3px; color: var(--sage); }
+.plan-opts { display: grid; gap: 8px; } .plan-opt { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px; border: 1px dashed var(--line-strong); }
+.plan-opt small { display: block; color: var(--muted); } .plan-opt .save { margin-left: 8px; padding: 1px 6px; background: var(--sage); color: var(--acc-fg); font: 700 11px var(--mono, monospace); }
+.plan-price { text-align: right; } .plan-price strong { display: block; font-size: 16px; } .plan-price s { color: var(--muted); font-size: 12px; }
+.halt-veil { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(10,12,20,.45); animation: haltin .35s ease-out; }
+.halt-veil.lighting { background: rgba(255,255,255,.0); animation: lightup 1.1s ease-out forwards; }
+.halt-card { max-width: 520px; margin: 16px; padding: 28px; text-align: center; display: grid; gap: 12px; justify-items: center; background: var(--surface); border: 3px solid var(--ink); }
+.halt-card svg { width: 40px; height: 40px; color: var(--red); }
+@keyframes haltin { from { opacity: 0 } to { opacity: 1 } } @keyframes lightup { 0% { background: rgba(10,12,20,.45) } 60% { background: rgba(255,255,255,.7) } 100% { background: rgba(255,255,255,1) } }
+.app.halted .sidebar, .app.halted .main, .app.halted .bottom-nav { opacity: .5; filter: grayscale(.6) brightness(.8); pointer-events: none; user-select: none; transition: opacity .4s, filter .4s; }
+.kill-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font: 700 12px var(--mono, monospace); text-transform: uppercase; background: var(--red); color: #fff; border: 2px solid var(--ink); cursor: pointer; }
+.kill-btn.on { opacity: .6; cursor: not-allowed; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; } .admin-tiles div { border: 2px solid var(--line-strong); padding: 10px; display: grid; } .admin-tiles b { font-size: 22px; } .admin-tiles span { color: var(--muted); font-size: 12px; }
+.table-wrap { overflow-x: auto; } .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; } .admin-table th, .admin-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; } .admin-table th { font: 700 11px var(--mono, monospace); text-transform: uppercase; color: var(--muted); } .admin-table tr.blocked { opacity: .65; }
+.ext-live { padding: 10px 12px; border: 2px solid var(--line-strong); margin-bottom: 10px; }

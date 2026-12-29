@@ -31,7 +31,9 @@ _GH = re.compile(r"^(?:https?://github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-
 def _gate(db: Session, p: Principal) -> None:
     """Website-ID sessions need Pro or a running 72-hour trial for their website. Administrators have full access."""
     if p.scoped and not p.viewing and not plans.is_premium(db, p.org_id, p.site_host):
-        raise HTTPException(402, f"The codebase analyser is part of {PLAN_NAME}. Start the 72-hour free trial or subscribe to Pro.")
+        from .siteops import entitlements
+        if not entitlements(db, p)["features"]["analyser"]:
+            raise HTTPException(402, "The codebase analyser is part of the Ruby plan. Open Pro features to subscribe.")
 
 
 def _mine(db: Session, p: Principal, pid: str) -> CodeProject:

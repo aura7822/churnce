@@ -21,10 +21,14 @@ import { FinancePage } from "./pages/FinancePage";
 import { ActionsPage } from "./pages/ActionsPage";
 import { EmailsPage } from "./pages/EmailsPage";
 import { Forbidden } from "./components/Forbidden";
-import type { Role } from "./types";
 import { ROLE_LABEL } from "./services/format";
 import { SitesPage } from "./pages/SitesPage";
 import { DocsPage } from "./pages/DocsPage";
+import { ProPage } from "./pages/ProPage";
+import { Locked, NotFound } from "./components/Locked";
+import { SiteOwnLogs } from "./components/SiteOwnLogs";
+import { SystemProvider, useSystem } from "./hooks/useSystem";
+import { useEntitlements } from "./hooks/useEntitlements";
 
 const DEMO_ACCOUNTS: [string, string][] = [
   ["admin@churnce.demo", ROLE_LABEL.administrator],
@@ -32,7 +36,13 @@ const DEMO_ACCOUNTS: [string, string][] = [
   ["engineer@churnce.demo", ROLE_LABEL.developer],
   ["marketing@churnce.demo", ROLE_LABEL.website_owner],
 ];
-const SITE_ROLES: Role[] = ["data_analyst", "developer", "website_owner"];
+/** Pages that matter to each website role. Anything else is a custom 404 for that role, so people only ever see pages tied to their work. */
+const ROLE_ROUTES: Record<string, string[]> = {
+  website_owner: ["overview", "events", "finance", "actions", "emails", "pro", "docs"],
+  data_analyst: ["overview", "events", "chunks", "rag", "governance", "finance", "analyser", "actions", "emails", "pro", "docs"],
+  developer: ["overview", "events", "chunks", "rag", "governance", "analyser", "logs", "pro", "docs"],
+};
+const KNOWN_ROUTES = new Set([...NAV_BASE.map((n) => n.id), "docs", "rag", "governance"]);
 
 function DocsUpdateNotifier() {
   const toast = useToast();
@@ -47,9 +57,9 @@ function DocsUpdateNotifier() {
 
 function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void }) {
   const { login, loginSite } = useAuth();
+  const { killed } = useSystem();
   const [tab, setTab] = useState<"account" | "website">("account");
   const [websiteId, setWebsiteId] = useState(() => (/[?&]site=([\w-]+)/.exec(location.hash)?.[1] ?? "").toUpperCase());
-  const [siteRole, setSiteRole] = useState<Role>("website_owner");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,7 +70,7 @@ function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void })
     setBusy(true);
     setError(null);
     onStart(); // armed before the session exists so the loading screen is the first thing shown after sign-in
-    try { if (tab === "website") await loginSite(websiteId, password, siteRole); else await login(email.trim(), password); } catch (err) { onFail(); setError((err as Error).message); } finally { setBusy(false); }
+    try { if (tab === "website") await loginSite(websiteId, password); else await login(email.trim(), password); } catch (err) { onFail(); setError((err as Error).message); } finally { setBusy(false); }
   }
 
   return (
@@ -94,19 +104,14 @@ function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void })
                 <label htmlFor="wid">Website ID</label>
                 <input id="wid" className="input mono" autoComplete="username" placeholder="WS-ABC123" required value={websiteId} onChange={(e) => setWebsiteId(e.target.value.toUpperCase())} />
               </div>
-              <div className="field">
-                <label htmlFor="srole">Role</label>
-                <select id="srole" className="input" value={siteRole} onChange={(e) => setSiteRole(e.target.value as Role)}>
-                  {SITE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                </select>
-                <span className="hint">Admin needs a named account. A website-ID session only sees that website.</span>
-              </div>
+              <span className="hint">Your role is read from these credentials. A website-ID session only sees that website.</span>
             </>
           )}
           <div className="field">
             <label htmlFor="password">Password</label>
             <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
+          {killed && <div className="banner" role="status">The system is paused by an administrator. Only administrators can sign in until it is restored.</div>}
           {error && <div className="banner" role="alert">{error}</div>}
           <Button variant="clay" busy={busy} icon={<IconLock />} type="submit">Enter control room</Button>
           {tab === "account" && <div>
@@ -128,25 +133,33 @@ function Authed() {
   const { me, can } = useAuth();
   const [route] = useRoute("overview");
   const view = useSiteView();
+  const { has } = useEntitlements();
   const metrics = useResource(api.metrics, ["metrics"], [view.host]);
   const m = metrics.data;
 
   const scoped = !!me?.scope;
   // Sections a role cannot open stay in the menu, marked with a lock, and open the custom 403 page.
+  const roleList = scoped ? ROLE_ROUTES[me?.user.role ?? ""] ?? ["overview", "docs", "pro"] : null;
   const allowed = (id: string, perm?: string) => {
-    if (scoped && (id === "logs" || id === "sites")) return false; // administrator-only
+    if (scoped && id === "sites") return false; // administrator-only
     if (scoped && id === "emails") return true; // every website role may open it; only Website Owner can act
     return !perm || can(perm);
   };
-  const nav = useMemo<NavDef[]>(() => NAV_BASE.map((n) => {
+  const planLocked = (id: string) => scoped && ((id === "analyser" && !has("analyser")) || (id === "finance" && !has("finance")));
+  const nav = useMemo<NavDef[]>(() => NAV_BASE.filter((n) => !roleList || roleList.includes(n.id)).map((n) => {
     const pip = n.id === "chunks" ? m?.chunks_pending_review : n.id === "actions" ? m?.actions_awaiting_approval : 0;
-    return { ...n, pip: pip || undefined, locked: !allowed(n.id, n.perm) };
-  }), [m, me]); // eslint-disable-line react-hooks/exhaustive-deps
+    return { ...n, pip: pip || undefined, locked: !allowed(n.id, n.perm) || planLocked(n.id) };
+  }), [m, me, has("analyser"), has("finance")]); // eslint-disable-line react-hooks/exhaustive-deps
   const def = NAV_BASE.find((n) => n.id === route);
 
   const page = (() => {
+    if (!KNOWN_ROUTES.has(route)) return <NotFound route={route} />;
+    if (roleList && !roleList.includes(route)) return <NotFound route={route} role={ROLE_LABEL[me?.user.role ?? "website_owner"]} />;
     if (def && !allowed(def.id, def.perm)) return <Forbidden section={def.label} />;
+    if (route === "analyser" && planLocked("analyser")) return <Locked feature="Codebase analyser" plan="Ruby" />;
+    if (route === "finance" && planLocked("finance")) return <Locked feature="Finance and liquidity" plan="Ruby" />;
     switch (route) {
+      case "pro": return <ProPage />;
       case "events": return <EventsPage />;
       case "chunks": return <ChunksPage />;
       case "rag": case "governance": return <ChunksPage />;
@@ -156,7 +169,7 @@ function Authed() {
       case "emails": return <EmailsPage />;
       case "sites": return <SitesPage />;
       case "docs": return <DocsPage />;
-      case "logs": return <LogsPage />;
+      case "logs": return scoped ? <SiteOwnLogs /> : <LogsPage />;
       default: return <OverviewPage metrics={metrics} />;
     }
   })();
@@ -182,7 +195,7 @@ function useAccessLink(onStart: () => void, onFail: () => void) {
   return { state, message, dismiss: () => setState("idle") };
 }
 
-export function App() {
+function AppInner() {
   useRipple();
   const { me, loading } = useAuth();
   const [boot, setBoot] = useState(false);
@@ -197,3 +210,5 @@ export function App() {
   return me ? <Authed /> : <Login onStart={start} onFail={fail} />;
 }
 
+
+export function App() { return <SystemProvider><AppInner /></SystemProvider>; }

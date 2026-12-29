@@ -17,6 +17,11 @@ await build({
   outdir: "dist",
   sourcemap: true,
   logLevel: "info",
+  define: {
+    __CHURNCE_INGEST_KEY__: JSON.stringify(process.env.CHURNCE_INGEST_KEY ?? ""),
+    __CHURNCE_BACKEND_URL__: JSON.stringify(process.env.CHURNCE_BACKEND_URL ?? ""),
+    __CHURNCE_DASHBOARD_URL__: JSON.stringify(process.env.CHURNCE_DASHBOARD_URL ?? ""),
+  },
 });
 // Content scripts are injected as classic scripts, so that bundle must not use ESM syntax at the top level.
 await build({ entryPoints: { content: "src/content/index.ts" }, bundle: true, format: "iife", target: "chrome120", outdir: "dist", sourcemap: true });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import DOMPurify from "dompurify";
+import { renderToStaticMarkup } from "react-dom/server";
 import { api } from "../services/api";
 import { useResource } from "../hooks/useLive";
 import { useToast } from "../hooks/useToast";
@@ -186,6 +187,26 @@ function Feedback() {
   );
 }
 
+const DOC_ORDER: Tab[] = ["guide", "faq", "privacy", "eula"];
+const DOC_CSS = "body{font:15px/1.6 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#222}h1{font-size:28px}h2{margin-top:40px;border-bottom:2px solid #222;padding-bottom:6px}h3{margin-top:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px 8px;text-align:left}pre{background:#f3f3f3;padding:12px;overflow:auto}code{font-family:ui-monospace,monospace}section{page-break-after:always}";
+const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** Builds a standalone HTML file (print it to PDF from the browser). Published, approved text wins over the built-in text. */
+function buildDocHtml(tabs: Tab[], published: DocRevision[]): string {
+  const sections = tabs.map((t) => {
+    const pub = published.find((d) => d.slug === t);
+    const body = pub?.content ? safeDocHtml(pub.content) : renderToStaticMarkup(t === "guide" ? <Guide /> : t === "faq" ? <Faq /> : <Legal kind={t} />);
+    return `<section id="${t}"><h2>${DOC_LABEL[t]}</h2>${body}</section>`;
+  }).join("\n");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churnce® documentation</title><style>${DOC_CSS}</style></head><body><h1>Churnce® documentation</h1><p>Downloaded ${new Date().toLocaleString()}</p>${sections}</body></html>`;
+}
+function saveFile(name: string, html: string) {
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 export function DocsPage() {
   const [tab, setTab] = useState<Tab>("guide");
   const { can } = useAuth();
@@ -277,6 +298,11 @@ export function DocsPage() {
         { id: "privacy", label: "Privacy policy", icon: <IconLock /> }, { id: "eula", label: "EULA", icon: <IconFile /> },
       ]} />
       {documents.error && <div className="banner" role="alert">Published documentation could not be refreshed: {documents.error}</div>}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }} aria-label="Download documents">
+        <Button variant="neu" icon={<IconFile />} onClick={() => saveFile(`churnce-${slugify(DOC_LABEL[tab])}.html`, buildDocHtml([tab], documents.data?.documents ?? []))}>Download {DOC_LABEL[tab]}</Button>
+        <Button variant="clay" icon={<IconFile />} onClick={() => saveFile("churnce-documentation-all.html", buildDocHtml(DOC_ORDER, documents.data?.documents ?? []))}>Download all documents</Button>
+        <span className="hint">Saved as a web page you can open anywhere or print to PDF.</span>
+      </div>
       <Card className="doc-card">
         {manage && <div className="doc-admin-tools">
           <div className="doc-admin-copy"><b>Documentation updates</b><span className="hint">Admin-only edits remain unpublished until you approve them.</span></div>

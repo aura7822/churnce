@@ -451,3 +451,21 @@ export interface CodeInsights {
   graph: { nodes: { id: string; role: "target" | "depends_on" | "impacted" | "downstream"; lines: number }[]; edges: [string, string][] };
   modules: { edges: number; isolated: number };
 }
+
+// ── Plans, entitlements, kill switch, administrator site table ───────────────
+export type FeatureKey = "analyser" | "finance" | "competitive" | "forecast";
+export interface PlanOption { period: "trial" | "month" | "half" | "year"; months: number | null; price_kes: number; list_price_kes: number | null; discount_pct: number; per_month_kes: number }
+export interface PlanDef { id: "free" | "ruby" | "gold"; name: string; tagline: string; features: string[]; options: PlanOption[] }
+export interface Entitlements {
+  plan: "free" | "ruby" | "gold" | "admin"; period?: string; active: boolean; expired: boolean; seconds_left: number | null; ends_at: string | null;
+  features: Record<FeatureKey, boolean>; scope: "organisation" | "site"; site_status?: string; role?: Role; plans: PlanDef[];
+}
+export interface SystemState { killed: boolean; since: string | null; by: string | null; server_time?: string }
+export interface AdminSite {
+  id: string; host: string; name: string; owner_name: string; site_type: string; site_type_label: string; roles: Role[];
+  plan: "free" | "ruby" | "gold"; plan_active: boolean; plan_ends_at: string | null; seconds_left: number; time_left: string | null;
+  status: "active" | "suspended" | "blacklisted" | "clobbered"; status_note: string; online: boolean; events: number; last_seen: string | null; first_seen: string | null;
+}
+export interface AdminSites { sites: AdminSite[]; summary: { total: number; online: number; events: number; by_plan: Record<string, number>; blocked: number }; site_types: Record<string, string>; server_time: string }
+export interface ExtensionStatus { active: boolean; active_count: number; total: number; sites: { id: string; host: string; active: boolean; last_seen: string | null; monitoring: boolean }[]; server_time: string }
+export interface PingResult { answered: boolean; rtt_ms: number | null; waiting_seconds: number; timed_out: boolean }

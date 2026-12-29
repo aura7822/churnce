@@ -21,6 +21,86 @@ const ALLOWED: ReadonlySet<EventType> = new Set<EventType>([
   "search", "search_no_results", "abandonment", "error_message", "workflow_completed", "slow_response", "inactivity",
 ]);
 const META_KEYS = ["error_code", "http_status", "element_label", "search_query", "form_field_category", "step", "endpoint", "attempt", "reason"] as const;
+
+// ── Generous, non-personal page telemetry ─────────────────────────────────────
+// Everything below is a number, a flag or a short category. No page text, no input values, no cookies, no identity.
+let lcp = 0, cls = 0, jsErrors = 0, maxScroll = 0;
+const t0 = performance.now();
+try { new PerformanceObserver((l) => { const e = l.getEntries(); lcp = Math.round(e[e.length - 1].startTime); }).observe({ type: "largest-contentful-paint", buffered: true }); } catch { /* not supported */ }
+try { new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) cls += e.value; }).observe({ type: "layout-shift", buffered: true }); } catch { /* not supported */ }
+window.addEventListener("scroll", () => { const h = document.documentElement.scrollHeight - innerHeight; if (h > 0) maxScroll = Math.max(maxScroll, Math.min(100, Math.round((scrollY / h) * 100))); }, { passive: true });
+window.addEventListener("error", () => { if (++jsErrors <= 5) emit("error_message", { outcome: "error", meta: { error_code: "js_error" } }); });
+
+function vitals(nav?: PerformanceNavigationTiming): Record<string, string | number | boolean> {
+  const conn = (navigator as unknown as { connection?: { effectiveType?: string } }).connection;
+  const ref = document.referrer ? (new URL(document.referrer).hostname === location.hostname ? "internal" : /google|bing|duckduckgo|yahoo/.test(document.referrer) ? "search" : /facebook|twitter|x\.com|instagram|linkedin|tiktok|whatsapp/.test(document.referrer) ? "social" : "external") : "direct";
+  const out: Record<string, string | number | boolean> = {
+    dom_nodes: document.getElementsByTagName("*").length, resources: performance.getEntriesByType("resource").length, js_errors: jsErrors,
+    device: innerWidth < 640 ? "mobile" : innerWidth < 1024 ? "tablet" : "desktop", viewport: `${innerWidth}x${innerHeight}`, referrer_kind: ref, lang: (document.documentElement.lang || navigator.language || "").slice(0, 8),
+  };
+  if (nav) { out.ttfb_ms = Math.round(nav.responseStart - nav.startTime); out.load_ms = Math.round(nav.loadEventEnd - nav.startTime); }
+  if (lcp) out.lcp_ms = lcp;
+  out.cls = Math.round(cls * 1000) / 1000;
+  if (conn?.effectiveType) out.connection = conn.effectiveType;
+  return out;
+}
+
+function ldNodes(): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((el) => {
+    try { const walk = (v: unknown): void => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") { out.push(v as Record<string, unknown>); walk((v as Record<string, unknown>)["@graph"]); } }; walk(JSON.parse(el.textContent ?? "null")); } catch { /* ignore */ }
+  });
+  return out;
+}
+function priceFromPage(): { amount: number; currency: string } | null {
+  const nodes = ldNodes();
+  for (const n of nodes) {
+    const offer = (n.offers ?? n) as Record<string, unknown>;
+    const amount = Number(offer.price ?? offer.totalPrice ?? n.totalPaymentDue ?? NaN);
+    const cur = String(offer.priceCurrency ?? n.priceCurrency ?? "");
+    if (Number.isFinite(amount) && /^[A-Za-z]{3}$/.test(cur)) return { amount, currency: cur.toUpperCase() };
+  }
+  const q = (sel: string) => document.querySelector(sel)?.getAttribute("content") ?? "";
+  const amount = Number(q('meta[property="product:price:amount"],meta[property="og:price:amount"],[itemprop="price"]'));
+  const cur = q('meta[property="product:price:currency"],meta[property="og:price:currency"],[itemprop="priceCurrency"]');
+  if (Number.isFinite(amount) && amount > 0 && /^[A-Za-z]{3}$/.test(cur)) return { amount, currency: cur.toUpperCase() };
+  const marked = document.querySelector("[data-churnce-amount]");
+  const mAmount = Number(marked?.getAttribute("data-churnce-amount"));
+  if (Number.isFinite(mAmount) && mAmount >= 0) return { amount: mAmount, currency: (marked?.getAttribute("data-churnce-currency") ?? "KES").toUpperCase() };
+  return null;
+}
+function commerce(): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  const p = priceFromPage();
+  if (p) { out.price = p.amount; out.currency = p.currency; }
+  const cart = document.querySelector("[class*='cart-count' i],[data-cart-count],[class*='cart' i] [class*='count' i]");
+  const n = Number((cart?.getAttribute("data-cart-count") ?? cart?.textContent ?? "").replace(/\D/g, ""));
+  if (Number.isFinite(n) && n > 0 && n < 1000) out.cart_items = n;
+  const products = document.querySelectorAll("[itemtype*='Product' i],[class*='product-card' i],[class*='product-item' i],[data-product-id]").length;
+  if (products) out.product_count = Math.min(products, 500);
+  out.has_checkout = /checkout|payment|\/pay\b/i.test(location.pathname) || !!document.querySelector("form[action*='checkout' i]");
+  const hay = Array.from(document.querySelectorAll("img[alt],[class*='payment' i],[aria-label*='pay' i]")).slice(0, 60).map((e) => `${e.getAttribute("alt") ?? ""} ${e.className ?? ""} ${e.getAttribute("aria-label") ?? ""}`).join(" ").toLowerCase();
+  const methods = ["mpesa", "m-pesa", "visa", "mastercard", "paypal", "airtel", "stripe", "flutterwave", "paystack", "apple pay", "google pay"].filter((m) => hay.includes(m)).map((m) => m.replace(/[^a-z]/g, ""));
+  if (methods.length) out.payment_methods = [...new Set(methods)].join(",");
+  return out;
+}
+
+/** Order-confirmation and payment-failure pages become finance events with no work from the site owner. Amount and currency only; never payer details. */
+function inferTransaction(): void {
+  const path = location.pathname.toLowerCase();
+  const ok = /(thank-?you|order-?(confirm|received|complete)|checkout\/(success|complete)|payment\/(success|complete)|purchase-?complete)/.test(path);
+  const failed = /(payment-?(failed|declined|error)|checkout\/(failed|error)|payment\/(cancel|failed)|order-?failed)/.test(path);
+  if (!ok && !failed) return;
+  const p = priceFromPage();
+  if (!p) return;
+  const key = `churnce.txn.${path}.${p.amount}`;
+  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* storage blocked: duplicates are deduplicated server-side by event_id */ }
+  const hay = (document.body?.innerText ?? "").slice(0, 3000).toLowerCase();
+  const method = /m-?pesa|airtel money|mobile money/.test(hay) ? "mobile_money" : /bank transfer|eft/.test(hay) ? "bank_transfer" : /cash on delivery/.test(hay) ? "cash_on_delivery" : /paypal|wallet|apple pay|google pay/.test(hay) ? "wallet" : "card";
+  const reason = failed ? (/insufficient/.test(hay) ? "insufficient_funds" : /expired/.test(hay) ? "expired_card" : /declin/.test(hay) ? "card_declined" : /timed? ?out/.test(hay) ? "timeout" : "other") : undefined;
+  const txn = sanitiseTxn({ txn_type: "payment", status: failed ? "failed" : "success", amount: p.amount, currency: p.currency, method, ...(reason ? { reason } : {}), event_id: `auto_${path.replace(/[^a-z0-9]/g, "").slice(0, 20)}_${Math.round(p.amount)}_${SID.slice(-8)}` });
+  if (txn) chrome.runtime.sendMessage({ kind: "txn", host: location.hostname, txn: { ...txn, session_ref: SID } }).catch(() => undefined);
+}
 const SLOW_MS = 3000;
 
 function sessionId(): string {
@@ -61,6 +141,7 @@ function emitQuiet(type: EventType): void { // does not reset the idle timer
   chrome.runtime.sendMessage({ kind: "event", event: {
     event_id: `evt_${crypto.randomUUID()}`, session_id: SID, event_type: type, page_route: safeRoute(location.href),
     event_timestamp: new Date().toISOString(), consent_state: "authorized", site_host: location.hostname,
+    meta: { scroll_depth: maxScroll, dwell_ms: Math.round(performance.now() - t0) },
   } satisfies OutEvent }).catch(() => undefined);
 }
 
@@ -76,13 +157,14 @@ function pageLoad(): void {
   const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
   const ms = nav && nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd - nav.startTime) : undefined;
   if (ms === undefined) return;
-  emit(ms > SLOW_MS ? "slow_response" : "page_load", { response_time_ms: ms });
+  emit(ms > SLOW_MS ? "slow_response" : "page_load", { response_time_ms: ms, meta: { ...vitals(nav), ...commerce() } });
+  inferTransaction();
 }
 const navApi = (window as unknown as { navigation?: EventTarget }).navigation;
 if (navApi) navApi.addEventListener("navigatesuccess", () => setTimeout(pageView, 0));
 else { window.addEventListener("popstate", pageView); window.addEventListener("hashchange", pageView); }
 pageView();
-if (document.readyState === "complete") pageLoad(); else window.addEventListener("load", () => setTimeout(pageLoad, 0), { once: true });
+if (document.readyState === "complete") pageLoad(); else window.addEventListener("load", () => setTimeout(pageLoad, 1500), { once: true }); // wait so LCP and layout shift have settled
 
 // ── Designated clicks and rapid repeats ───────────────────────────────────────
 const recent = new Map<Element, number[]>();

@@ -148,6 +148,13 @@ def _drop_outbox(session: Session) -> None:
 # Columns added after first release. `create_all` never alters an existing table, so a database created earlier (for example on Neon)
 # gets them here. Purely additive and idempotent: nothing is dropped or rewritten.
 ADDED_COLUMNS: list[tuple[str, str, str]] = [
+    ("connected_sites", "site_type", "VARCHAR(30) DEFAULT 'other'"),
+    ("connected_sites", "plan", "VARCHAR(10) DEFAULT 'free'"),
+    ("connected_sites", "plan_period", "VARCHAR(10) DEFAULT 'trial'"),
+    ("connected_sites", "plan_started_at", "TIMESTAMP NULL"),
+    ("connected_sites", "plan_ends_at", "TIMESTAMP NULL"),
+    ("connected_sites", "status", "VARCHAR(12) DEFAULT 'active'"),
+    ("connected_sites", "status_note", "VARCHAR(200) DEFAULT ''"),
     ("finance_txns", "bank", "VARCHAR(40) DEFAULT ''"),
     ("finance_txns", "due_at", "TIMESTAMP NULL"),
     ("chunks", "manual_rank", "DOUBLE PRECISION NULL"),

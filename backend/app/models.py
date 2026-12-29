@@ -423,8 +423,49 @@ class ConnectedSite(Base):
     owner_user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     access_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     access_code_expires: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    site_type: Mapped[str] = mapped_column(String(30), default="other")  # commercial, educational, ... (see siteops.SITE_TYPES)
+    plan: Mapped[str] = mapped_column(String(10), default="free")  # free | ruby | gold
+    plan_period: Mapped[str] = mapped_column(String(10), default="trial")  # trial | month | half | year
+    plan_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    plan_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="active")  # active | suspended | blacklisted | clobbered
+    status_note: Mapped[str] = mapped_column(String(200), default="")
     first_seen: Mapped[datetime] = _ts()
     last_seen: Mapped[datetime] = _ts()
+
+
+class SiteCredential(Base):
+    """One website id + password per (site, role). A site can hold each role once, and the role is read from the credential at sign-in."""
+
+    __tablename__ = "site_credentials"
+    __table_args__ = (UniqueConstraint("site_id", "role"),)
+    id: Mapped[str] = _id("cre")
+    site_id: Mapped[str] = mapped_column(ForeignKey("connected_sites.id"), index=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    role: Mapped[str] = mapped_column(String(40))
+    website_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = _ts()
+
+
+class SystemFlag(Base):
+    """Small global switches (the kill switch) stored as key -> JSON so they survive restarts and are shared by every worker."""
+
+    __tablename__ = "system_flags"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = _ts()
+
+
+class PingRecord(Base):
+    """A dashboard-to-extension ping. The extension answers on its next heartbeat; the dashboard reads the round trip."""
+
+    __tablename__ = "ping_records"
+    id: Mapped[str] = _id("png")
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    site_id: Mapped[str] = mapped_column(ForeignKey("connected_sites.id"), index=True)
+    created_at: Mapped[datetime] = _ts()
+    answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class DocFeedback(Base):

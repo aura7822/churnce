@@ -13,6 +13,8 @@ import { Upsell } from "./finance/Upsell";
 import { PingBar, CaptureControls, SyncPanel, LogTerminal } from "./finance/Capture";
 import { hms } from "./finance/common";
 import { CompetitiveIntelligence } from "./finance/Competitive";
+import { useEntitlements } from "../hooks/useEntitlements";
+import { Locked } from "../components/Locked";
 import { useCapture } from "./finance/useCapture";
 import { Positions } from "./finance/Positions";
 import { Forecast, Stress } from "./finance/Forecast";
@@ -214,7 +216,9 @@ export function FinancePage() {
   const scoped = !!me?.scope;
   const isAdmin = can("users:manage");
   const canControl = can("finance:control");
+  const { has } = useEntitlements();
   const [tab, setTab] = useState<Tab>("cashflow");
+  const goldTab = (t: Tab) => (t === "forecast" || t === "competitive") && !has(t);
   const [site, setSite] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const access = useResource(api.planAccess, ["finance"]);
@@ -270,9 +274,9 @@ export function FinancePage() {
       <div className="fin-layout">
         <div className="fin-main">
           <div className="fin-tabs" role="tablist" aria-label="Finance sections">
-            {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>{t.label}</button>)}
+            {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>{t.label}{goldTab(t.id) ? " · Gold" : ""}</button>)}
           </div>
-          {tab === "weekly" ? <Weekly /> : tab === "cashflow" ? <Cashflow site={site} setSite={setSite} isAdmin={isAdmin} /> : !s ? <Skeleton rows={4} h={90} /> : (
+          {goldTab(tab) ? <Locked feature={tab === "forecast" ? "Forecast" : "Competitive intelligence"} plan="Gold" /> : tab === "weekly" ? <Weekly /> : tab === "cashflow" ? <Cashflow site={site} setSite={setSite} isAdmin={isAdmin} /> : !s ? <Skeleton rows={4} h={90} /> : (
             tab === "positions" ? <Positions s={s} /> : tab === "forecast" ? <Forecast s={s} /> : tab === "stress" ? <Stress s={s} /> : tab === "working" ? <Working s={s} /> :
               tab === "pooling" ? <Pooling s={s} canControl={canControl} scoped={scoped} reload={suite.reload} /> : tab === "compliance" ? <Compliance s={s} /> : <CompetitiveIntelligence site={site} />
           )}

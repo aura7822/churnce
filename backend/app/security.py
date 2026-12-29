@@ -152,6 +152,9 @@ def current_principal(
 
         if db.scalar(select(ConnectedSite.id).where(ConnectedSite.org_id == p.org_id, ConnectedSite.host == host)):
             p = Principal(p.id, p.org_id, p.email, p.name, p.role, host, code_for_host(db, p.org_id, host), True)
+    from .siteops import enforce_site_state  # kill switch, suspended sites and ended plans (imported here: siteops imports this module)
+
+    enforce_site_state(db, p, request.url.path)
     return p
 
 

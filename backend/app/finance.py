@@ -51,7 +51,10 @@ def _gate(db: Session, p: Principal) -> set[str] | None:
     if p.viewing:  # an administrator inspecting one website keeps full access to its data
         return {p.site_host}
     if not plans.is_premium(db, p.org_id, host):
-        raise HTTPException(402, f"The finance and liquidity engine is part of {PLAN_NAME}. Start the 72-hour free trial or activate Premium from the extension settings.")
+        from .siteops import entitlements
+        if p.scoped and entitlements(db, p)["features"]["finance"]:  # Ruby or Gold on this website
+            return {host}
+        raise HTTPException(402, "Finance and liquidity is part of the Ruby plan. Open Pro features to subscribe.")
     return plans.allowed_hosts(db, p.org_id, host)
 
 
@@ -156,8 +159,10 @@ def ingest(body: TxnBatch, cfg: MonitoringConfig = Depends(ingest_config), db: S
     domains = [d.lower() for d in (cfg.authorized_domains or [])]
     if not host or not any(host == d or (d.startswith("*.") and host.endswith(d[1:])) for d in domains):
         raise HTTPException(403, "That domain is not authorised for this tenant")
-    if not plans.is_premium(db, cfg.org_id, host):
-        raise HTTPException(402, f"Finance capture is part of {PLAN_NAME}. Start the free trial from the extension settings.")
+    from .siteops import guard_ingest, site_feature_active
+    guard_ingest(db, cfg, host)
+    if not plans.is_premium(db, cfg.org_id, host) and not site_feature_active(db, cfg.org_id, host, "finance"):
+        raise HTTPException(402, "Finance capture is part of the Ruby plan. Subscribe from Pro features in the dashboard.")
     site = workspace._site(db, cfg.org_id, host)
     if "finance" not in (site.consent or {}).get("scopes", []):
         raise HTTPException(403, "The site owner has not granted finance consent in the extension")
@@ -338,6 +343,9 @@ def _liquidity(db: Session, p: Principal, hosts: set[str] | None, site: str | No
 def liquidity(site: str | None = None, p: Principal = Depends(require("finance:read")), db: Session = Depends(get_db)):
     hosts = _gate(db, p)
     out = _liquidity(db, p, hosts, site)
+    from .siteops import entitlements
+    if not entitlements(db, p)["features"]["forecast"]:  # Forecast and stress horizons belong to Gold
+        out = {**out, "forecast": [], "forecast_locked": True}
     db.commit()
     return out
 

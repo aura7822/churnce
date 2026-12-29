@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     nvidia_rerank_model: str = "nv-rerank-qa-mistral-4b:1"
 
     # Rust compute engine (backend/engine-rs). The key gates every call; without one the engine is skipped and Python runs instead.
+    open_enrolment: bool = True  # extensions may enrol new websites themselves; admins can still suspend, blacklist or clobber any site
     churnce_engine_key: str = ""
     engine_enabled: bool = True
     engine_timeout_seconds: float = 90.0

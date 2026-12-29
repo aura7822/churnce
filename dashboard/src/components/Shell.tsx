@@ -7,9 +7,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
 import {
-  IconActions, IconChunks, IconEvents, IconMail, IconMoon, IconSun, IconPalette, IconLogout, IconMore, IconOverview, IconTerminal, IconUser, IconGlobe, IconDocs, IconCoins, IconLock,
+  IconActions, IconChunks, IconEvents, IconMail, IconMoon, IconSun, IconPalette, IconLogout, IconMore, IconOverview, IconTerminal, IconUser, IconGlobe, IconDocs, IconCoins, IconLock, IconSpark,
 } from "./icons";
 import { roleLabel } from "../services/format";
+import { HaltVeil, KillSwitchButton } from "./Halt";
+import { useSystem } from "../hooks/useSystem";
 
 export interface NavDef { id: string; label: string; short: string; icon: ReactNode; pip?: number; perm?: string; premium?: boolean; lockable?: boolean; locked?: boolean }
 
@@ -23,6 +25,7 @@ export const NAV_BASE: Omit<NavDef, "pip">[] = [
   { id: "emails", label: "Customer emails", short: "Emails", icon: <IconMail />, perm: "emails:approve", lockable: true },
   { id: "sites", label: "Sites & roles", short: "Sites", icon: <IconGlobe />, perm: "users:manage", lockable: true },
   { id: "logs", label: "Backend logs", short: "Logs", icon: <IconTerminal />, perm: "logs:read", lockable: true },
+  { id: "pro", label: "Pro features", short: "Pro", icon: <IconSpark /> },
 ];
 
 function ThemeButton() {
@@ -38,13 +41,14 @@ function ThemeButton() {
 export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; children: ReactNode }) {
   const { me, logout } = useAuth();
   const view = useSiteView();
+  const { killed } = useSystem();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [route]);
   const primary = nav.slice(0, 4), rest = nav.slice(4);
   const current = route === "docs" ? { label: "Documentation" } : nav.find((n) => n.id === route);
 
   return (
-    <div className="app">
+    <div className={`app ${killed ? "halted" : ""}`}>
       <aside className="sidebar" aria-label="Primary">
         <div className="brand">
           
@@ -76,6 +80,7 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
           <span className="spacer" />
           {view.host && !me?.scope ? <span className="chip-address view-chip" title="Every page shows only this website's captured data"><i className="dot" />Viewing<b>{view.host}</b><button type="button" className="chip-x" aria-label="Show all websites" onClick={() => view.set(null)}><IconX /></button></span> : null}
           {me?.scope ? <span className="chip-address" title={`Website-ID session: everything on screen is limited to ${me.scope.site_host}`}><i className="dot" />{me.scope.website_id}<b>{me.scope.name || me.scope.site_host}</b></span> : null}
+          <KillSwitchButton />
           <ThemeButton />
           <a href="#/docs" className="docs-btn" aria-current={route === "docs" ? "page" : undefined}><IconDocs /><span>View documentation</span></a>
           <DocsNudge route={route} />
@@ -84,6 +89,7 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
         <main id="content">{children}</main>
       </div>
 
+      <HaltVeil />
       <CookieNotice />
       <nav className="bottom-nav" aria-label="Primary">
         {primary.map((n) => (

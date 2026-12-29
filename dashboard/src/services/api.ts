@@ -3,7 +3,7 @@ import { siteView } from "./siteView";
 import type {
   LogsResponse,
   Action, AuditRow, Chunk, QueueInfo, Collection, Config, Customer, Email, EventRow, Incident, IncidentDetail, LoginResult, Me,
-  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
+  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, Entitlements, SystemState, AdminSites, ExtensionStatus, PingResult, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
 } from "../types";
 
 const BASE = (import.meta.env?.VITE_API_URL ?? "https://churnce.onrender.com").replace(/\/$/, "");
@@ -54,6 +54,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError("Cannot reach the Churnce API. Check that the backend is running.", 0);
   }
   if (res.status === 401 && tok && !path.startsWith("/auth/")) { tokenStore.clear(); onUnauthorized?.(); }
+  if (res.status === 423 && !path.startsWith("/system")) window.dispatchEvent(new CustomEvent("churnce:halt")); // halted or stopped: the shell re-reads the system state
   const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
@@ -75,8 +76,20 @@ const put = <T,>(p: string, b: unknown) => request<T>("PUT", p, b);
 
 export const api = {
   login: (email: string, password: string) => post<LoginResult>("/auth/login", { email, password }),
-  siteLogin: (website_id: string, password: string, role: Role) => post<LoginResult>("/auth/site-login", { website_id, password, role }),
+  siteLogin: (website_id: string, password: string) => post<LoginResult>("/auth/site-login", { website_id, password }), // the role comes from the credentials, never from the form
   me: () => get<Me>("/me"),
+  entitlements: () => get<Entitlements>("/me/entitlements"),
+  subscribePlan: (plan: "ruby" | "gold", period: "month" | "half" | "year") => post<{ ok: boolean; entitlements: Entitlements; price_kes: number; note: string }>("/plans/subscribe", { plan, period }),
+  systemState: () => get<SystemState>("/system/state"),
+  killSystem: () => post<SystemState>("/system/kill"),
+  restoreSystem: () => post<SystemState>("/system/restore"),
+  adminSites: () => get<AdminSites>("/admin/sites"),
+  adminSiteAction: (id: string, action: "stop" | "resume" | "blacklist" | "clobber", note = "") => post<{ ok: boolean; status: string }>(`/admin/sites/${encodeURIComponent(id)}/action`, { action, note }),
+  adminOverview: () => get<{ events_24h_by_site: Record<string, number>; sites: number }>("/admin/overview"),
+  pingExtension: (siteId: string) => post<{ ping_id: string; sent_at: string }>(`/admin/sites/${encodeURIComponent(siteId)}/ping`),
+  pingResult: (pingId: string) => get<PingResult>(`/admin/pings/${encodeURIComponent(pingId)}`),
+  extensionStatus: () => get<ExtensionStatus>("/extension/status"),
+  mySiteLogs: (after = 0) => get<{ host: string; rows: { id: number; ts: string; kind: string; level: string; message: string }[]; server_time: string }>(`/me/site-logs?after=${after}`),
   metrics: () => get<Metrics>("/metrics"),
   events: (limit = 150) => get<{ events: EventRow[] }>(`/events?limit=${limit}`),
   chunks: (state?: string, limit = 100) => get<{ chunks: Chunk[]; server_time: string }>(`/chunks?limit=${limit}${state ? `&state=${state}` : ""}`),

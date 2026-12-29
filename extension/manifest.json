@@ -20,7 +20,6 @@
   },
   "action": {
     "default_title": "Churnce®",
-    "default_popup": "popup.html",
     "default_icon": "favicon.svg"
   },
   "options_page": "settings.html",

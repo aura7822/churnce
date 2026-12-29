@@ -13,6 +13,7 @@ import { useSiteView } from "../services/siteView";
 import { serverNow } from "../services/api";
 import { useTick } from "../hooks/useTick";
 import { Button } from "../components/ui";
+import { AdminSites, ExtensionLive } from "../components/AdminSites";
 import { IconChart } from "../components/icons";
 
 export { ROLE_LABEL };
@@ -48,6 +49,7 @@ export function SiteConsole({ site }: { site: SiteRow }) {
   const shown = rows.filter((r) => r.kind === tab);
   return (
     <div className="stack">
+      <ExtensionLive siteId={site.id} />
       <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <Segmented value={tab} onChange={setTab} options={[
           { id: "activity", label: "Extension activity", icon: <IconBroadcast />, count: rows.filter((r) => r.kind === "activity").length },
@@ -160,7 +162,9 @@ export function SitesPage() {
       {sites.error && <ErrorNote message={sites.error} retry={sites.reload} />}
       {view.host && <Banner tone="info">Every page is limited to <span className="chip-address">{view.host}</span>. <button type="button" className="chip" onClick={() => view.set(null)}>Show all websites</button></Banner>}
       {!canManage && <Banner tone="info">Roles can only be changed by an administrator. You can still open a site to view its activity.</Banner>}
+      {canManage && <AdminSites />}
       <Card title="Live extension activity" icon={<IconBroadcast />} sub="One line per connected website, events received every 15 seconds. Click a legend item to hide a line.">
+        <ExtensionLive />
         <SiteActivityChart minutes={15} height={250} />
       </Card>
       {!sites.data ? <Skeleton rows={2} h={150} /> : list.length === 0 ? (
