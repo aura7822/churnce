@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -27,6 +28,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-secret-change-me-before-deploying-anywhere"
     jwt_ttl_minutes: int = 720
     cors_origins: str = "https://churnce.vercel.app, https://churnce.onrender.com"
+    # Chrome Web Store extension ID. Comma-separate extra IDs for unpacked/development installs.
+    chrome_extension_ids: str = "ihlpmplhcopaacdahakaajobkbmibfml"
     seed_demo: bool = True
 
     # Review gate and chunking
@@ -142,7 +145,13 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip().rstrip("/")]
+        origins = [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip().rstrip("/")]
+        extension_origins = [
+            f"chrome-extension://{extension_id}"
+            for extension_id in self.chrome_extension_ids.split(",")
+            if re.fullmatch(r"[a-p]{32}", extension_id.strip())
+        ]
+        return list(dict.fromkeys([*origins, *extension_origins]))
 
     @property
     def is_sqlite(self) -> bool:
