@@ -1,7 +1,7 @@
 /* ───────────────────────── Palettes: 60 dominant · 30 secondary · 10 accent (loaded last) ─────────────────────────
    LIGHT    #F0E5DB dominant (page, cards)   · #474329 secondary (text, fills, buttons) · #22C55E accent (highlights, marks)
    NEUTRAL  #DFBFA0 dominant                 · #7A3E26 secondary                          · #0C4580 accent
-   DARK     #171F44 dominant                 · #74FFED secondary                          · #FE8101 accent
+  DARK     #00142A dominant                 · #B6E4FC secondary                          · #F1554A accent
    Graphs add extra hues (--c3..--c6) so categories stay separable. Token ROLES are unchanged from the flat theme. */
 :root {
   color-scheme: light;
@@ -27,21 +27,26 @@
 }
 :root[data-theme="neutral"] {
   color-scheme: light;
-  --cream: #dfbfa0; --cream-hi: #f0dac6; --cream-lo: #d2ae8d;
-  --sage: #0c4580; --sage-hi: #2a66a8; --sage-lo: #08305c;
-  --wine: #7a3e26; --wine-hi: #93502f; --wine-lo: #5e2e1b; --wine-deep: #3b1d10;
-  --bg: #dfbfa0; --bg-2: #d2ae8d; --surface: #e8cfb6; --surface-hi: #f0dac6;
-  --line: rgba(122,62,38,.24); --line-strong: rgba(122,62,38,.55);
-  --ink: #3b1d10; --text: #3b1d10; --muted: #5e321e; --faint: #6a3a24;
-  --teal: #7a3e26; --teal-deep: #5e2e1b; --blue: #0c4580; --blue-deep: #08305c;
-  --amber: #a86b00; --amber-deep: #7d4f00; --red: #b23a2e; --red-deep: #8a2a20; --green: #2e7d4f; --violet: #7a4a8a;
-  --accent-text: #7a3e26; --on-light: #3b1d10; --bar: #7a3e26; --metric: #0c4580; --tile-metric: #dfbfa0;
-  --c1: #7a3e26; --c2: #0c4580; --c3: #b8860b; --c4: #3e8e7e; --c5: #a04668; --c6: #5b5ba6;
-  --btn-bg: #7a3e26; --btn-hi: #93502f; --btn-lo: #3b1d10; --btn-fg: #f7e9da; --btn-hover: #8a4930;
-  --acc-bg: #0c4580; --acc-hi: #2a66a8; --acc-lo: #062a52; --acc-fg: #ffffff; --acc-hover: #14569d;
-  --w3-a: #7a3e26; --w3-b: #0c4580; --w3-c: #b23a2e;
-  --w3-grad: linear-gradient(135deg, #7a3e26, #0c4580); --w3-hair: linear-gradient(135deg, #7a3e26, #0c4580);
-  --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
+  --cream: #B6E4FC; --cream-hi: #D8F1FF; --cream-lo: #8FC5E2;
+  --sage: #F1554A; --sage-hi: #FF8177; --sage-lo: #C54138;
+  --wine: #00142A; --wine-hi: #08213A; --wine-lo: #000D1B; --wine-deep: #000814;
+  --bg: #00142A; --bg-2: #061C32; --surface: #08213A; --surface-hi: #0C2A42;
+  --line: rgba(182,228,252,.18); --line-strong: rgba(182,228,252,.42);
+  --ink: #B6E4FC; --text: #B6E4FC; --muted: #8EBAD1; --faint: #6F9AB0;
+  --teal: #B6E4FC; --teal-deep: #8FC5E2; --blue: #B6E4FC; --blue-deep: #78B8D5;
+  --amber: #F1554A; --amber-deep: #C54138; --red: #F1554A; --red-deep: #C54138; --green: #75C99A; --violet: #8FC5E2;
+  --accent-text: #B6E4FC; --on-light: #00142A; --bar: #F1554A; --metric: #B6E4FC; --tile-metric: #F1554A;
+  --c1: #B6E4FC; --c2: #F1554A; --c3: #78B8D5; --c4: #FF8177; --c5: #8FC5E2; --c6: #C54138;
+  --btn-bg: #B6E4FC; --btn-hi: #D8F1FF; --btn-lo: #588CAC; --btn-fg: #00142A; --btn-hover: #8FC5E2;
+  --acc-bg: #F1554A; --acc-hi: #FF8177; --acc-lo: #C54138; --acc-fg: #00142A; --acc-hover: #FF6A5F;
+  --w3-a: #B6E4FC; --w3-b: #F1554A; --w3-c: #8FC5E2;
+  --w3-grad: linear-gradient(135deg, #B6E4FC, #F1554A); --w3-hair: linear-gradient(135deg, #B6E4FC, #F1554A);
+  --w3-primary: #F1554A; --w3-cyan: #B6E4FC; --w3-magenta: #F1554A;
+  --w3-grad-soft: linear-gradient(120deg, rgba(182,228,252,.18), rgba(241,85,74,.12));
+  --w3-glow: 0 0 0 1px rgba(182,228,252,.2), 0 12px 34px -14px rgba(241,85,74,.28);
+  --w3-card: color-mix(in srgb, var(--surface) 88%, transparent);
+  --w3-shadow: 0 1px 0 rgba(182,228,252,.08) inset, 0 14px 34px -16px rgba(0,20,42,.72);
+  --glass: rgba(0,20,42,.62); --glass-strong: rgba(8,33,58,.82); --glass-line: rgba(182,228,252,.22); --bg-grad: var(--bg);
   --w3-card: var(--surface); --w3-shadow: none;
   --neon: #b23a2e; --clay-hi: transparent; --clay-lo: rgba(94,46,27,.24);
 }
@@ -63,7 +68,7 @@
   --w3-grad: linear-gradient(135deg, #74ffed, #fe8101); --w3-hair: linear-gradient(135deg, #74ffed, #fe8101);
   --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
   --w3-card: var(--surface); --w3-shadow: none;
-  --neon: #fe8101; --clay-hi: transparent; --clay-lo: rgba(5,8,24,.6);
+  --neon: #F1554A; --clay-hi: transparent; --clay-lo: rgba(0,20,42,.6);
 }
 /* hard-coded colours left over from the earlier themes */
 :root[data-theme="dark"] .card.wine, :root[data-theme="dark"] .rag-window, :root[data-theme="dark"] .hero, :root[data-theme="dark"] .fin-hero, :root[data-theme="dark"] .premium-hero, :root[data-theme="dark"] .login-hero,
@@ -72,7 +77,7 @@
 :root[data-theme="dark"] .sidebar-user, :root[data-theme="dark"] .fin-term, :root[data-theme="dark"] .code-snip { background-color: var(--wine-lo) !important; }
 :root[data-theme="dark"] .docs-btn, :root[data-theme="dark"] .btn-digest, :root[data-theme="dark"] .btn-digest:hover:not(:disabled), :root[data-theme="dark"] .docs-btn:hover { background-color: var(--acc-bg) !important; color: var(--acc-fg) !important; border-color: var(--acc-lo) !important; }
 :root[data-theme="dark"] .docs-btn svg, :root[data-theme="dark"] .btn-digest svg { color: var(--acc-fg) !important; }
-:root[data-theme="dark"] .dial { --c: #74ffed; }
+:root[data-theme="dark"] .dial { --c: var(--accent-text); }
 :root[data-theme="dark"] .algo.on, :root[data-theme="dark"] .mini-go { color: var(--btn-fg) !important; }
 :root[data-theme="neutral"] .k-value, :root[data-theme="neutral"] .ratio-val, :root[data-theme="neutral"] .ci-metric b, :root[data-theme="neutral"] .stat-value, :root[data-theme="neutral"] .plan-price,
 :root[data-theme="neutral"] .fb-avg, :root[data-theme="neutral"] .num, :root[data-theme="neutral"] .k-value .num { color: var(--metric) !important; text-shadow: none !important; }

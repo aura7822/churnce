@@ -72,35 +72,35 @@
 .boot-dots::after { content: ""; animation: dots 1.2s steps(4) infinite; } @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
 
 /* ───────── Dark-theme overrides (roles that cannot be remapped by tokens alone) ───────── */
-:root[data-theme="dark"] .btn-clay { color: #1a0b2e; background: linear-gradient(150deg, #f66a6c, #f15153); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 7px rgba(0,0,0,.2), 3px 3px 0 #12051f; }
-:root[data-theme="dark"] .btn-clay:hover:not(:disabled) { box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 7px rgba(0,0,0,.2), 5px 5px 0 #12051f; }
-:root[data-theme="dark"] .nav-item[aria-current="page"] { background: #f15153; color: #1a0b2e; }
-:root[data-theme="dark"] .nav-item[aria-current="page"] .pip { background: #1a0b2e; color: #ffb7a5; }
-:root[data-theme="dark"] .seg button[aria-selected="true"] { background: #f15153; color: #1a0b2e; box-shadow: 2px 2px 0 #12051f; }
-:root[data-theme="dark"] .seg button[aria-selected="true"] .count { color: #1a0b2e; }
-:root[data-theme="dark"] .badge.teal { background: #f15153; color: #1a0b2e; border-color: #c93a3d; }
+:root[data-theme="dark"] .btn-clay { color: var(--acc-fg); background: linear-gradient(150deg, var(--acc-hi), var(--acc-bg)); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 7px rgba(0,0,0,.2), 3px 3px 0 var(--wine-deep); }
+:root[data-theme="dark"] .btn-clay:hover:not(:disabled) { box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 7px rgba(0,0,0,.2), 5px 5px 0 var(--wine-deep); }
+:root[data-theme="dark"] .nav-item[aria-current="page"] { background: var(--acc-bg); color: var(--acc-fg); }
+:root[data-theme="dark"] .nav-item[aria-current="page"] .pip { background: var(--on-light); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-selected="true"] { background: var(--acc-bg); color: var(--acc-fg); box-shadow: 2px 2px 0 var(--wine-deep); }
+:root[data-theme="dark"] .seg button[aria-selected="true"] .count { color: var(--acc-fg); }
+:root[data-theme="dark"] .badge.teal { background: var(--acc-bg); color: var(--acc-fg); border-color: var(--acc-lo); }
 :root[data-theme="dark"] .badge.amber { background: #5a3a14; color: #f6cf8e; border-color: #b8862a; }
-:root[data-theme="dark"] .badge.red { background: #5a1830; color: #ffb7bb; border-color: #f15153; }
+:root[data-theme="dark"] .badge.red { background: var(--wine-hi); color: var(--cream-hi); border-color: var(--acc-bg); }
 :root[data-theme="dark"] .badge.green { background: #143c33; color: #9fe3c0; border-color: #25a07a; }
-:root[data-theme="dark"] .badge.violet { background: #3d1b5c; color: #e4bff0; border-color: #a867c2; }
-:root[data-theme="dark"] .banner { background: #4a2a12; color: #f6cf8e; border-color: #b8862a; }
-:root[data-theme="dark"] .banner.info { background: #2f2150; color: #d8cdf0; border-color: #7d7099; }
-:root[data-theme="dark"] .skel { background: linear-gradient(90deg, #150826, #2a1448, #150826); background-size: 200% 100%; }
-:root[data-theme="dark"] .incident-item[aria-current="true"] { background: #4a1233; border-color: #f15153; box-shadow: 5px 5px 0 #12051f; }
-:root[data-theme="dark"] .mini.p1 { --prio: #f15153; }
-:root[data-theme="dark"] .card.wine, :root[data-theme="dark"] .rag-window { background: linear-gradient(165deg, #4a1233, #2a0a22); border-color: #12051f; }
-:root[data-theme="dark"] .toggle[aria-checked="true"] { background: #f15153; }
-:root[data-theme="dark"] .login-hero { background: linear-gradient(160deg, #4a1233, #2a0a22); }
-:root[data-theme="dark"] .login-hero h1 em { border-bottom-color: #f15153; }
-:root[data-theme="dark"] .modal .nav-item { color: #ffb7a5; } :root[data-theme="dark"] .modal .nav-item:hover { background: #341a58; color: #ffe9e2; }
-:root[data-theme="dark"] .modal .nav-item[aria-current="page"] { background: #f15153; color: #1a0b2e; }
-:root[data-theme="dark"] .tag { background: #f15153; color: #1a0b2e; }
-:root[data-theme="dark"] .rag-window .btn-neu { background: #ffb7a5; color: #2f0a24; }
-:root[data-theme="dark"] .bottom-nav [aria-current="page"] { background: #f15153; color: #1a0b2e; }
-:root[data-theme="dark"] .priority-legend i[style*="wine"] { background: #ffb7a5 !important; }
-:root[data-theme="dark"] .tile .stage.live { border-color: #4a1233; }
-:root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #c79a8c; }
-:root[data-theme="dark"] select.input option { background: #2a1448; color: #ffe9e2; }
+:root[data-theme="dark"] .badge.violet { background: var(--surface-hi); color: var(--cream); border-color: var(--line-strong); }
+:root[data-theme="dark"] .banner { background: var(--surface); color: var(--acc-hi); border-color: var(--acc-lo); }
+:root[data-theme="dark"] .banner.info { background: var(--surface-hi); color: var(--cream); border-color: var(--line-strong); }
+:root[data-theme="dark"] .skel { background: linear-gradient(90deg, var(--bg-2), var(--surface), var(--bg-2)); background-size: 200% 100%; }
+:root[data-theme="dark"] .incident-item[aria-current="true"] { background: var(--wine-hi); border-color: var(--acc-bg); box-shadow: 5px 5px 0 var(--wine-deep); }
+:root[data-theme="dark"] .mini.p1 { --prio: var(--acc-bg); }
+:root[data-theme="dark"] .card.wine, :root[data-theme="dark"] .rag-window { background: linear-gradient(165deg, var(--wine-hi), var(--wine)); border-color: var(--wine-deep); }
+:root[data-theme="dark"] .toggle[aria-checked="true"] { background: var(--acc-bg); }
+:root[data-theme="dark"] .login-hero { background: linear-gradient(160deg, var(--wine-hi), var(--wine)); }
+:root[data-theme="dark"] .login-hero h1 em { border-bottom-color: var(--acc-bg); }
+:root[data-theme="dark"] .modal .nav-item { color: var(--cream); } :root[data-theme="dark"] .modal .nav-item:hover { background: var(--surface-hi); color: var(--ink); }
+:root[data-theme="dark"] .modal .nav-item[aria-current="page"] { background: var(--acc-bg); color: var(--acc-fg); }
+:root[data-theme="dark"] .tag { background: var(--acc-bg); color: var(--acc-fg); }
+:root[data-theme="dark"] .rag-window .btn-neu { background: var(--cream); color: var(--on-light); }
+:root[data-theme="dark"] .bottom-nav [aria-current="page"] { background: var(--acc-bg); color: var(--acc-fg); }
+:root[data-theme="dark"] .priority-legend i[style*="wine"] { background: var(--cream) !important; }
+:root[data-theme="dark"] .tile .stage.live { border-color: var(--wine-hi); }
+:root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: var(--muted); }
+:root[data-theme="dark"] select.input option { background: var(--surface); color: var(--ink); }
 
 /* Skeleton previews for chunks on their way into the RAG window */
 .skeleton-row { border-left-color: var(--sage); }

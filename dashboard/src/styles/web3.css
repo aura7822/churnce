@@ -1,8 +1,8 @@
 /* ───────────────────────── Web3 visual language ─────────────────────────
    Loaded last: re-points the palette tokens (light and dark) at the Web3 set, then restyles surfaces with gradient hairlines,
    soft glow, glass and mono "address" chips. Token ROLES are unchanged, so every existing component picks the new look up.
-   light  bg #f4f3ff · surface #fff · ink #14123a · primary #6d4aff · cyan #00c2ff · magenta #ff3da6
-   dark   bg #0a0a1f · surface #14142f · ink #ecebff · primary #8b6dff · cyan #2ad4ff · magenta #ff5fb8 */
+  light  bg #f4f3ff · surface #fff · ink #14123a · primary #6d4aff · cyan #00c2ff · magenta #ff3da6
+  dark   palette #00142A dominant · #B6E4FC secondary · #F1554A accent */
 :root {
   --w3-primary: #6d4aff; --w3-cyan: #00c2ff; --w3-magenta: #ff3da6;
   --w3-grad: linear-gradient(120deg, #6d4aff 0%, #00c2ff 55%, #ff3da6 100%);
@@ -54,7 +54,7 @@ html, body { background: var(--bg-grad); background-attachment: fixed; }
 .card, .modal, .toast, .premium-hero, .fin-hero, .stress-card, .ratio-card, .mail-draft, .fx-tile, .login-card {
   border-radius: var(--w3-r);
   border: 1px solid transparent;
-  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--line-strong), rgba(0,194,255,.28), rgba(255,61,166,.26)) border-box;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--line-strong), color-mix(in srgb, var(--w3-cyan) 28%, transparent), color-mix(in srgb, var(--w3-magenta) 26%, transparent)) border-box;
   box-shadow: var(--neu-out);
 }
 .card { transition: box-shadow .25s var(--ease), transform .25s var(--ease); }

@@ -68,11 +68,9 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* ───────── Dark theme: ink berry #1A0B2E · peach #FFB7A5 · imperial red #F15153 ─────────
-   The palette tokens keep their ROLES, not their hues: "cream" is the light fill family (now peach),
-   "wine" the strong fill family (now a berry-red blended from imperial red and ink berry), "sage" the
-   muted family (now lavender grey drawn from ink berry). Text that sat on the page in wine moves to
-   --accent-text (peach); imperial red carries interactive emphasis. */
+/* ───────── Dark theme base tokens; final palette is set in palette.css ─────────
+  Palette roles are kept stable: "wine" is the dominant dark surface, "cream" is the secondary text/fill,
+  and "sage" carries interactive emphasis. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --cream: #ffb7a5; --cream-hi: #ffd6cb; --cream-lo: #f0a08e;

@@ -1,5 +1,5 @@
-/* ───────────────────────── Web3 analytic layer (loaded last) ─────────────────────────
-   Blends the existing palette (light: dawn rose · first light · moss | dark: zero black · ghost green · bright sun)
+/* ───────────────────────── Web3 analytic layer ─────────────────────────
+  Blends the existing palette (light: dawn rose · first light · moss | dark: navy · arctic blue · coral)
    with rounded glass panels, gradient hairlines and gradient data marks. All colours come from tokens, so both modes work. */
 :root {
   --w3-a: #385144; --w3-b: #c9871a; --w3-c: #a3322b;
@@ -19,7 +19,7 @@
 
 /* ── Countdown ring: SVG, high-contrast in every mode ── */
 .dial { position: relative; width: 56px; height: 56px; flex: none; display: grid; place-items: center; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: none !important; box-shadow: none !important; --c: var(--accent-text); }
-:root[data-theme="dark"] .dial { --c: #fcdb32; }
+:root[data-theme="dark"] .dial { --c: var(--acc-bg); }
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dial-track { fill: color-mix(in srgb, var(--surface-hi) 90%, transparent); stroke: var(--line-strong); stroke-width: 5; }
 .dial-arc { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .35s linear, stroke .3s; }
@@ -27,7 +27,7 @@
 .dial-read b { display: block; font: 800 16px var(--font-mono); color: var(--text) !important; letter-spacing: -.02em; }
 .dial-read small { display: block; margin-top: 2px; font: 700 6.5px var(--font-mono); letter-spacing: .12em; color: var(--muted) !important; }
 .dial.hold { --c: #d98b00; } .dial.urgent { --c: #e0443a; } .dial.idle, .dial.wait { --c: var(--line-strong); }
-:root[data-theme="dark"] .dial.hold { --c: #ffb347; } :root[data-theme="dark"] .dial.urgent { --c: #ff6b60; }
+:root[data-theme="dark"] .dial.hold, :root[data-theme="dark"] .dial.urgent { --c: var(--acc-bg); }
 .dial.urgent .dial-read b { animation: pulse .6s ease-in-out infinite; }
 .mini .dial { width: 54px; height: 54px; } .mini .dial-read b { font-size: 15px; }
 .dial-face { display: none; }
@@ -41,7 +41,7 @@
 .algo b { font: 800 13px var(--font-mono); } .algo span { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
 .algo:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--line-strong); }
 .algo.on { background: var(--w3-grad); border-color: transparent; color: #0b150f; } .algo.on span { color: rgba(11,21,15,.78); }
-:root[data-theme="dark"] .algo.on { color: #000; } :root[data-theme="dark"] .algo.on span { color: rgba(0,0,0,.75); }
+:root[data-theme="dark"] .algo.on { color: var(--on-light); } :root[data-theme="dark"] .algo.on span { color: color-mix(in srgb, var(--on-light) 75%, transparent); }
 .algo:disabled { opacity: .55; cursor: not-allowed; }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent-text); text-decoration: underline; cursor: pointer; font: inherit; }
 .qp-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
@@ -53,7 +53,7 @@
 .stepper button:hover:not(:disabled), .timer-set button:hover:not(:disabled) { border-color: var(--accent-text); }
 .stepper button:disabled, .timer-set button:disabled { opacity: .45; cursor: not-allowed; }
 .mini-go, .timer-set .go, .timer-set button.on { background: var(--w3-grad) !important; color: #0b150f !important; border-color: transparent !important; }
-:root[data-theme="dark"] .mini-go, :root[data-theme="dark"] .timer-set .go, :root[data-theme="dark"] .timer-set button.on { color: #000 !important; }
+:root[data-theme="dark"] .mini-go, :root[data-theme="dark"] .timer-set .go, :root[data-theme="dark"] .timer-set button.on { color: var(--on-light) !important; }
 .stepper.wide { flex-wrap: wrap; }
 
 /* ── Cards, drag & queue ── */

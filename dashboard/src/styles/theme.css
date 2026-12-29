@@ -317,7 +317,7 @@ h1, h2 { letter-spacing: -.01em; }
 .docs-nudge-arrow { margin-right: 54px; animation: nudge 1.1s ease-in-out infinite; color: var(--sage); }
 .docs-nudge-body { background-color: var(--sage); color: #17231d; padding: 14px 16px; display: grid; gap: 8px; border: 1px solid var(--sage-lo); border-bottom: 5px solid var(--sage-lo); width: 100%; }
 .docs-nudge-body b { display: flex; align-items: center; gap: 8px; font-size: 15px; } .docs-nudge-body p { margin: 0; font-size: 13px; color: #17231d; }
-.docs-nudge .btn-clay { background-color: var(--moss); color: #fdf3e4; } :root[data-theme="dark"] .docs-nudge .btn-clay { background-color: #000; color: #fcdb32; border-color: #000; border-top-color: #333; border-bottom-color: #000; }
+.docs-nudge .btn-clay { background-color: var(--moss); color: #fdf3e4; } :root[data-theme="dark"] .docs-nudge .btn-clay { background-color: var(--wine); color: var(--acc-bg); border-color: var(--wine-deep); border-top-color: var(--line-strong); border-bottom-color: var(--wine-deep); }
 .docs-nudge .btn-ghost { color: #17231d; border-color: #17231d; }
 @keyframes nudge { 50% { transform: translateY(-7px); } }
 @media (prefers-reduced-motion: reduce) { .docs-nudge-arrow { animation: none; } }

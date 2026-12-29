@@ -1,5 +1,5 @@
 // src/shared/config.ts
-var BUILD_KEY = true ? "" : "";
+var BUILD_KEY = true ? "chn_live_emlMvYxB219VwW0nOcPG3Jb1Z1gbp_Cm" : "";
 var BUILD_BACKEND = "" ? "" : "https://churnce.onrender.com";
 var BUILD_DASH = "" ? "" : "https://churnce.vercel.app/";
 var DEFAULTS = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
