@@ -17,6 +17,7 @@
   --btn-bg: #474329; --btn-hi: #5c573a; --btn-lo: #25230f; --btn-fg: #f0e5db; --btn-hover: #5a5535;
   --acc-bg: #22c55e; --acc-hi: #4ade80; --acc-lo: #15803d; --acc-fg: #14210f; --acc-hover: #34d06c;
   --w3-a: #474329; --w3-b: #22c55e; --w3-c: #c2410c;
+  --curve-highlight: var(--w3-a); --throughput-events: var(--w3-a); --throughput-chunks: var(--w3-b); --activity-line: var(--w3-a);
   --w3-grad: linear-gradient(135deg, #474329, #22c55e);
   --w3-hair: linear-gradient(135deg, #474329, #22c55e);
   --w3-card: var(--surface); --w3-shadow: none;
@@ -39,6 +40,7 @@
   --btn-bg: #B6E4FC; --btn-hi: #D8F1FF; --btn-lo: #588CAC; --btn-fg: #00142A; --btn-hover: #8FC5E2;
   --acc-bg: #F1554A; --acc-hi: #FF8177; --acc-lo: #C54138; --acc-fg: #00142A; --acc-hover: #FF6A5F;
   --w3-a: #B6E4FC; --w3-b: #F1554A; --w3-c: #8FC5E2;
+  --curve-highlight: #FF006E; --throughput-events: #FF006E; --throughput-chunks: #FF006E; --activity-line: #FF006E;
   --w3-grad: linear-gradient(135deg, #B6E4FC, #F1554A); --w3-hair: linear-gradient(135deg, #B6E4FC, #F1554A);
   --w3-primary: #F1554A; --w3-cyan: #B6E4FC; --w3-magenta: #F1554A;
   --w3-grad-soft: linear-gradient(120deg, rgba(182,228,252,.18), rgba(241,85,74,.12));
@@ -56,6 +58,8 @@
 :root[data-theme="dark"] .docs-btn, :root[data-theme="dark"] .btn-digest, :root[data-theme="dark"] .btn-digest:hover:not(:disabled), :root[data-theme="dark"] .docs-btn:hover { background-color: var(--acc-bg) !important; color: var(--acc-fg) !important; border-color: var(--acc-lo) !important; }
 :root[data-theme="dark"] .docs-btn svg, :root[data-theme="dark"] .btn-digest svg { color: var(--acc-fg) !important; }
 :root[data-theme="dark"] .dial { --c: var(--accent-text); }
+:root[data-theme="dark"] .band-gauges .gauge-arc { stroke: var(--curve-highlight) !important; }
+:root[data-theme="dark"] .band-gauges .pipeline-compact .stage.live { border-bottom-color: var(--curve-highlight) !important; }
 :root[data-theme="dark"] .algo.on, :root[data-theme="dark"] .mini-go { color: var(--btn-fg) !important; }
 
 /* ── Cards: one soft shadow, no white halo ── */

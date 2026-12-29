@@ -104,7 +104,7 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
 
           <div className="analytics-band">
             <Card className="band-main" title="Event throughput" icon={<IconChart />} sub="Events per hour, last 24 hours">
-              {!t ? <Skeleton rows={1} h={150} /> : <TimeChart area label="Events received per hour over the last 24 hours" labels={t.hours} fmtX={hourLabel} series={[{ name: "Events", values: t.events }, { name: "Chunks", values: t.chunks, color: "var(--w3-b)" }]} height={150} />}
+              {!t ? <Skeleton rows={1} h={150} /> : <TimeChart area label="Events received per hour over the last 24 hours" labels={t.hours} fmtX={hourLabel} series={[{ name: "Events", values: t.events, color: "var(--throughput-events)" }, { name: "Chunks", values: t.chunks, color: "var(--throughput-chunks)" }]} height={150} />}
             </Card>
             <Card className="band-gauges" title="Pipeline health" icon={<IconCpu />} sub="Share of work that reached each stage">
               <div className="gauge-row">

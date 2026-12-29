@@ -19,7 +19,7 @@ export function SiteActivityChart({ minutes = 15, height = 240 }: { minutes?: nu
     <TimeChart
       live label={`Events received per ${d.step_seconds} seconds for each connected website`} height={height} unit=" ev"
       labels={d.buckets} fmtX={clock}
-      series={d.series.map((s) => ({ name: s.host, values: s.counts, muted: !s.online }))}
+      series={d.series.map((s) => ({ name: s.host, values: s.counts, color: "var(--activity-line)", muted: !s.online }))}
     />
   );
 }
