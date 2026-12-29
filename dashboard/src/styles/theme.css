@@ -71,7 +71,6 @@ html, body { background: var(--bg); }
 .card.tile { background-color: var(--surface-hi); color: var(--ink); border: 1px solid var(--line-strong); }
 .card.wine, .rag-window, .hero, .fin-hero, .premium-hero, .login-hero { background-color: var(--wine); color: var(--cream-hi); border: 1px solid var(--wine-deep); }
 :root[data-theme="dark"] .card.wine, :root[data-theme="dark"] .rag-window, :root[data-theme="dark"] .hero, :root[data-theme="dark"] .fin-hero, :root[data-theme="dark"] .premium-hero, :root[data-theme="dark"] .login-hero { background-color: #000; border: 1px solid var(--line-strong); }
-:root:not([data-theme="flat"]) .hero, :root[data-theme="dark"] .hero { background-color: transparent; }
 .hero h1, .hero h2, .premium-hero h2, .login-hero h1, .rag-window h3, .rag-window h4 { color: var(--tile-metric); }
 .topbar { background-color: var(--surface); border-bottom: 1px solid var(--line-strong); }
 .sidebar, .sidebar:hover, .sidebar:focus-within { background-color: var(--wine); border-right: 1px solid var(--line); }

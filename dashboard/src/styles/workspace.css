@@ -21,11 +21,10 @@
 .hero {
   position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; padding: clamp(20px, 3vw, 34px);
   color: var(--cream-hi); border: 2px solid var(--wine-deep); box-shadow: 8px 8px 0 rgba(36,3,2,.3);
-  -webkit-backdrop-filter: blur(20px) saturate(145%); backdrop-filter: blur(20px) saturate(145%);
   background:
     radial-gradient(520px 260px at 92% -10%, rgba(255,255,255,.16), transparent 70%),
     radial-gradient(380px 220px at 0% 120%, rgba(165,167,155,.28), transparent 70%),
-    linear-gradient(135deg, rgba(125,29,28,.76), rgba(89,9,7,.72) 52%, rgba(52,5,8,.78));
+    linear-gradient(135deg, var(--wine-hi), var(--wine) 52%, var(--wine-lo));
 }
 .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
   background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 28px 28px;
