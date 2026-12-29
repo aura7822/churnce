@@ -30,7 +30,7 @@ export const NAV_BASE: Omit<NavDef, "pip">[] = [
 
 function ThemeButton() {
   const { mode, flip } = useTheme();
-  const next = mode === "light" ? "dark" : mode === "dark" ? "neutral" : mode === "neutral" ? "lofi" : "light";
+  const next = mode === "light" ? "dark" : mode === "dark" ? "lofi" : "light";
   return (
     <button type="button" className="theme-btn" onClick={flip} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
       {mode === "light" ? <IconMoon /> : mode === "dark" ? <IconSun /> : <IconPalette />}

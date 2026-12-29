@@ -1,6 +1,5 @@
 /* ───────────────────────── Palettes: 60 dominant · 30 secondary · 10 accent (loaded last) ─────────────────────────
    LIGHT    #F0E5DB dominant (page, cards)   · #474329 secondary (text, fills, buttons) · #22C55E accent (highlights, marks)
-   NEUTRAL  #DFBFA0 dominant                 · #7A3E26 secondary                          · #0C4580 accent
   DARK     #00142A dominant                 · #B6E4FC secondary                          · #F1554A accent
    Graphs add extra hues (--c3..--c6) so categories stay separable. Token ROLES are unchanged from the flat theme. */
 :root {
@@ -25,8 +24,8 @@
   --neon: #b3402a;
   --clay-hi: transparent; --clay-lo: rgba(71,67,41,.2);
 }
-:root[data-theme="neutral"] {
-  color-scheme: light;
+:root[data-theme="dark"] {
+  color-scheme: dark;
   --cream: #B6E4FC; --cream-hi: #D8F1FF; --cream-lo: #8FC5E2;
   --sage: #F1554A; --sage-hi: #FF8177; --sage-lo: #C54138;
   --wine: #00142A; --wine-hi: #08213A; --wine-lo: #000D1B; --wine-deep: #000814;
@@ -47,27 +46,6 @@
   --w3-card: color-mix(in srgb, var(--surface) 88%, transparent);
   --w3-shadow: 0 1px 0 rgba(182,228,252,.08) inset, 0 14px 34px -16px rgba(0,20,42,.72);
   --glass: rgba(0,20,42,.62); --glass-strong: rgba(8,33,58,.82); --glass-line: rgba(182,228,252,.22); --bg-grad: var(--bg);
-  --w3-card: var(--surface); --w3-shadow: none;
-  --neon: #b23a2e; --clay-hi: transparent; --clay-lo: rgba(94,46,27,.24);
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --cream: #74ffed; --cream-hi: #a8fff4; --cream-lo: #4fd9c8;
-  --sage: #fe8101; --sage-hi: #ffa03a; --sage-lo: #c96300;
-  --wine: #0f1530; --wine-hi: #1d2755; --wine-lo: #0a0f24; --wine-deep: #070b1a;
-  --bg: #171f44; --bg-2: #121935; --surface: #1d2755; --surface-hi: #243064;
-  --line: rgba(116,255,237,.18); --line-strong: rgba(116,255,237,.45);
-  --ink: #d4fff9; --text: #d4fff9; --muted: #8fd9ce; --faint: #7fc7bd;
-  --teal: #74ffed; --teal-deep: #4fd9c8; --blue: #8b9cff; --blue-deep: #6678e0;
-  --amber: #fe8101; --amber-deep: #c96300; --red: #ff6b6b; --red-deep: #e04a4a; --green: #5ce0a0; --violet: #c79bff;
-  --accent-text: #74ffed; --on-light: #171f44; --bar: #74ffed; --metric: #74ffed; --tile-metric: #fe8101;
-  --c1: #74ffed; --c2: #fe8101; --c3: #8b9cff; --c4: #ffd166; --c5: #ff6b8a; --c6: #5ce0a0;
-  --btn-bg: #74ffed; --btn-hi: #a8fff4; --btn-lo: #2f9f93; --btn-fg: #171f44; --btn-hover: #5fe8d6;
-  --acc-bg: #fe8101; --acc-hi: #ffa03a; --acc-lo: #a85200; --acc-fg: #171f44; --acc-hover: #ff9425;
-  --w3-a: #74ffed; --w3-b: #fe8101; --w3-c: #ff6b8a;
-  --w3-grad: linear-gradient(135deg, #74ffed, #fe8101); --w3-hair: linear-gradient(135deg, #74ffed, #fe8101);
-  --glass: var(--surface); --glass-strong: var(--surface-hi); --glass-line: var(--line); --bg-grad: var(--bg);
-  --w3-card: var(--surface); --w3-shadow: none;
   --neon: #F1554A; --clay-hi: transparent; --clay-lo: rgba(0,20,42,.6);
 }
 /* hard-coded colours left over from the earlier themes */
@@ -79,12 +57,6 @@
 :root[data-theme="dark"] .docs-btn svg, :root[data-theme="dark"] .btn-digest svg { color: var(--acc-fg) !important; }
 :root[data-theme="dark"] .dial { --c: var(--accent-text); }
 :root[data-theme="dark"] .algo.on, :root[data-theme="dark"] .mini-go { color: var(--btn-fg) !important; }
-:root[data-theme="neutral"] .k-value, :root[data-theme="neutral"] .ratio-val, :root[data-theme="neutral"] .ci-metric b, :root[data-theme="neutral"] .stat-value, :root[data-theme="neutral"] .plan-price,
-:root[data-theme="neutral"] .fb-avg, :root[data-theme="neutral"] .num, :root[data-theme="neutral"] .k-value .num { color: var(--metric) !important; text-shadow: none !important; }
-:root[data-theme="neutral"] .chart text, :root[data-theme="neutral"] .chart table, :root[data-theme="neutral"] .table-scroll table, :root[data-theme="neutral"] .trial-bar code { color: var(--text); }
-:root[data-theme="neutral"] .delta.up, :root[data-theme="neutral"] .metric-positive, :root[data-theme="neutral"] .k-value em { color: var(--green) !important; }
-:root[data-theme="neutral"] .delta.down, :root[data-theme="neutral"] .metric-negative, :root[data-theme="neutral"] .k-value .unit { color: var(--red) !important; }
-:root[data-theme="neutral"] .card.wine, :root[data-theme="neutral"] .rag-window, :root[data-theme="neutral"] .hero, :root[data-theme="neutral"] .fin-hero { color: #f7e9da; }
 
 /* ── Cards: one soft shadow, no white halo ── */
 .card, .clay, .sumcard, .mini, .qpanel, .queue-list li, .bi-gauge, .bi-kpi, .bi-verdict, .bi-actions li, .algo, .stress-card, .fx-tile,
