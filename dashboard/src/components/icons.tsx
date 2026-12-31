@@ -86,3 +86,4 @@ export { PiStop as IconStop, PiArrowsLeftRight as IconSwap, PiRobot as IconRobot
 
 export { PiSpeakerHigh as IconSoundOn, PiSpeakerSlash as IconSoundOff } from "react-icons/pi";
 export { PiPalette as IconPalette } from "react-icons/pi";
+export { PiPower as IconPower, PiArrowUp as IconArrowUp, PiLifebuoy as IconSupport, PiCoffee as IconCoffee, PiWhatsappLogo as IconWhatsapp, PiPlayCircle as IconPlayCircle, PiShieldCheck as IconShieldCheck, PiRocketLaunch as IconLaunch } from "react-icons/pi";

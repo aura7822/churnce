@@ -29,6 +29,13 @@
 .theme-btn[aria-pressed="true"] { background: var(--accent-text); color: var(--bg); }
 .theme-btn .ripple { background: rgba(255, 255, 255, .35); }
 
+/* Login password visibility control */
+.password-entry { position: relative; }
+.password-entry .input { padding-right: 44px; }
+.password-peek { position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; transform: translateY(-50%); border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.password-peek:hover { color: var(--accent-text); }
+.password-peek svg { font-size: 18px; }
+
 /* Queue under the five active cards */
 .queue { display: grid; gap: 6px; }
 .queue-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 8px 12px; background: var(--bg-2); border-left: 5px solid var(--prio, var(--sage-lo)); font-size: 13px; }

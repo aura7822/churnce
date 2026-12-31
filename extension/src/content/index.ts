@@ -236,6 +236,23 @@ window.addEventListener("churnce:transaction", (e) => {
   if (txn) chrome.runtime.sendMessage({ kind: "txn", host: location.hostname, txn: { ...txn, session_ref: SID } }).catch(() => undefined);
 });
 
+// ── Customer emails the page itself exposes (needs the separate `contacts` consent; the background drops them otherwise) ──
+// Only declared sources: [data-churnce-email], <meta name="churnce:customer-email">, JSON-LD "email", and mailto links inside an account area.
+// Nothing is ever read from input fields.
+const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$/;
+function scanContacts(): void {
+  const found = new Map<string, string>();
+  const add = (v: string | null | undefined, src: string) => { const e = (v ?? "").trim().toLowerCase(); if (EMAIL_RE.test(e)) found.set(e, src); };
+  document.querySelectorAll<HTMLElement>("[data-churnce-email]").forEach((el) => add(el.dataset.churnceEmail || el.textContent, "data-attribute"));
+  add(document.querySelector<HTMLMetaElement>('meta[name="churnce:customer-email"]')?.content, "meta");
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((sc) => { try { const j = JSON.parse(sc.textContent ?? "null") as { email?: unknown } | null; if (j && typeof j.email === "string") add(j.email.replace(/^mailto:/i, ""), "json-ld"); } catch { /* ignore */ } });
+  document.querySelectorAll<HTMLAnchorElement>('[data-account] a[href^="mailto:"], [data-user] a[href^="mailto:"], header a[href^="mailto:"][data-customer]').forEach((a) => add(decodeURIComponent(a.getAttribute("href")!.slice(7).split("?")[0]), "mailto"));
+  found.forEach((src, email) => chrome.runtime.sendMessage({ kind: "contact", host: location.hostname, ref: SID, email, source: src }).catch(() => undefined));
+}
+scanContacts();
+new MutationObserver(() => { clearTimeout(scanTimer); scanTimer = window.setTimeout(scanContacts, 1500); }).observe(document.documentElement, { childList: true, subtree: true });
+let scanTimer = 0;
+
 // ── Abandonment: leaving while a designated workflow is still open ────────────
 let abandoned = false;
 function maybeAbandon(): void {

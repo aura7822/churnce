@@ -67,7 +67,7 @@ export interface Chunk {
   edited: boolean;
   simulated: boolean;
   waiting?: boolean;
-  paused?: boolean;
+  paused?: boolean; armed?: boolean;
   pinned?: boolean;
   queue_rank?: number;
   eta_seconds?: number | null;
@@ -321,7 +321,7 @@ export interface LogsResponse {
 export interface SiteRow {
   id: string; host: string; role: Role; access_enabled: boolean; online: boolean; monitoring: boolean; event_count: number;
   website_id: string | null; name: string; owner_name: string; has_credentials: boolean;
-  consent: { scopes: ("session" | "cookies" | "user_data" | "finance")[]; accepted_at: string | null; extension_version: string | null };
+  consent: { scopes: ("session" | "cookies" | "user_data" | "finance" | "contacts")[]; accepted_at: string | null; extension_version: string | null };
   consented: boolean;
   cookie_summary: { total?: number; session_cookies?: number; secure?: number; http_only?: number; session_present?: boolean };
   first_seen: string; last_seen: string;
@@ -441,7 +441,7 @@ export interface CodeCandidate { path: string; confidence: number; score: number
 export interface CodeIssue { path: string; line: number; rule: string; severity: "high" | "medium" | "low"; message: string }
 export interface CodeAnalysis {
   signals: { kind: string; tokens: string[]; phrases: string[]; routes: string[] }; candidates: CodeCandidate[]; what_if: { scenario: string; effect: string; advice: string }[]; related_issues: CodeIssue[];
-  stats: { files: number; lines: number; languages: Record<string, number>; issues: number; high_issues: number }; engine?: string; elapsed_ms?: number; insights?: CodeInsights; bug: { title: string; severity?: string; signal?: string; incident_id: string | null }; project: CodeProject;
+  stats: { files: number; lines: number; languages: Record<string, number>; issues: number; high_issues: number }; engine?: string; elapsed_ms?: number; insights?: CodeInsights; ai_review?: { text: string; model: string }; bug: { title: string; severity?: string; signal?: string; incident_id: string | null }; project: CodeProject;
 }
 
 export interface CodeInsights {
@@ -457,15 +457,20 @@ export type FeatureKey = "analyser" | "finance" | "competitive" | "forecast";
 export interface PlanOption { period: "trial" | "month" | "half" | "year"; months: number | null; price_kes: number; list_price_kes: number | null; discount_pct: number; per_month_kes: number }
 export interface PlanDef { id: "free" | "ruby" | "gold"; name: string; tagline: string; features: string[]; options: PlanOption[] }
 export interface Entitlements {
-  plan: "free" | "ruby" | "gold" | "admin"; period?: string; active: boolean; expired: boolean; seconds_left: number | null; ends_at: string | null;
+  plan: "free" | "ruby" | "gold" | "admin"; period?: string; active: boolean; expired: boolean; seconds_left: number | null; ends_at: string | null; trial?: "available" | "running" | "ended" | "none"; free_days?: number;
   features: Record<FeatureKey, boolean>; scope: "organisation" | "site"; site_status?: string; role?: Role; plans: PlanDef[];
 }
 export interface SystemState { killed: boolean; since: string | null; by: string | null; server_time?: string }
 export interface AdminSite {
   id: string; host: string; name: string; owner_name: string; site_type: string; site_type_label: string; roles: Role[];
   plan: "free" | "ruby" | "gold"; plan_active: boolean; plan_ends_at: string | null; seconds_left: number; time_left: string | null;
-  status: "active" | "suspended" | "blacklisted" | "clobbered"; status_note: string; online: boolean; events: number; last_seen: string | null; first_seen: string | null;
+  status: "active" | "suspended" | "blacklisted" | "clobbered"; status_note: string; trial?: string; online: boolean; events: number; last_seen: string | null; first_seen: string | null;
 }
 export interface AdminSites { sites: AdminSite[]; summary: { total: number; online: number; events: number; by_plan: Record<string, number>; blocked: number }; site_types: Record<string, string>; server_time: string }
 export interface ExtensionStatus { active: boolean; active_count: number; total: number; sites: { id: string; host: string; active: boolean; last_seen: string | null; monitoring: boolean }[]; server_time: string }
 export interface PingResult { answered: boolean; rtt_ms: number | null; waiting_seconds: number; timed_out: boolean }
+export interface MyHalt { dashboard: boolean; extension: boolean; since: string | null; host: string | null; can_stop_extension: boolean }
+export interface PlanEditor { plans: PlanDef[]; free_days: number; editable: { prices: Record<string, Record<string, number>>; list_monthly: Record<string, number> } }
+export interface EmailCustomer { id: string; ref: string; email: string | null; consent: "opt_in" | "opt_out" | "unknown"; suppressed: boolean; last_contacted_at: string | null; drafts: string[] }
+export interface AnalysisStep { id: string; label: string; state: "pending" | "running" | "done" | "skipped"; note: string; ms: number | null }
+export interface AnalysisJob { status: "running" | "done" | "error"; error: string | null; steps: AnalysisStep[]; result: CodeAnalysis | null }

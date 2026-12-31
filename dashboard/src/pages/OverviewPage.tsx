@@ -2,7 +2,8 @@ import { useState } from "react";
 import { api } from "../services/api";
 import { useResource, type Resource } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
-import { TypedRole } from "../components/TypedRole";
+import { IconUser } from "../components/icons";
+import { useTick } from "../hooks/useTick";
 import { ROLE_LABEL } from "../services/format";
 import { useToast } from "../hooks/useToast";
 import type { Metrics } from "../types";
@@ -57,12 +58,27 @@ function Scenarios() {
   );
 }
 
+/** Date, time and greeting in East Africa Time (Africa/Nairobi, UTC+3), whatever the viewer's own time zone is. */
+function eatClock() {
+  const d = new Date();
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", ...o }).format(d);
+  const hour = Number(f({ hour: "2-digit", hour12: false })) % 24;
+  return {
+    date: f({ weekday: "short", day: "numeric", month: "short" }),
+    time: f({ hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+    iso: d.toISOString(),
+    greeting: hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : hour < 21 ? "Good evening" : "Good night",
+  };
+}
+
 export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
   const incidents = useResource(api.incidents, ["incidents"]);
   const ts = useResource(() => api.timeseries(24), ["metrics"]);
   const sites = useResource(api.sites, ["sites"]);
   usePoll(ts.reload, 30000);
   const { me, can } = useAuth();
+  useTick(1000);
+  const clock = eatClock();
   const m = metrics.data;
   const t = ts.data;
   const online = sites.data?.sites.filter((x) => x.online).length ?? 0;
@@ -76,23 +92,21 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
 
   return (
     <div className="page">
-      <section className="hero" aria-label="Welcome">
-        <div className="hero-copy">
-          <span className="eyebrow">{new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</span>
-          <h1 className="welcome"><span>Welcome</span>{me && <em><TypedRole text={ROLE_LABEL[me.user.role]} /></em>}</h1>
-          <p>Signed in as <b>{me?.user.name}</b>.</p>
-        </div>
-        <div className="hero-chips">
-          <a href={me?.scope ? undefined : "#/sites"} className="hero-chip"><IconGlobe /><b>{sites.data ? sites.data.sites.length : "–"}</b><span>{me?.scope ? "your website" : "connected sites"}</span></a>
-          <a href={me?.scope ? undefined : "#/sites"} className="hero-chip live"><IconBroadcast /><b>{sites.data ? online : "–"}</b><span>live now</span></a>
-          <a href="#/chunks" className="hero-chip"><IconChunks /><b>{m ? num(m.chunks_pending_review) : "–"}</b><span>in review</span></a>
-          <a href="#/actions" className="hero-chip"><IconActions /><b>{m ? num(m.actions_awaiting_approval) : "–"}</b><span>need approval</span></a>
-        </div>
-      </section>
-      {metrics.error && <ErrorNote message={metrics.error} retry={metrics.reload} />}
-      {m && !m.monitoring_enabled && <Banner>Monitoring is switched off for this tenant. New events are being rejected.</Banner>}
-      {!m ? <Skeleton kind="kpis" rows={6} h={110} /> : (
-        <>
+      <div className="overview-top">
+        <section className="hero hero-center" aria-label="Greeting">
+          <span className="avatar" aria-hidden="true"><IconUser /></span>
+          <span className="eyebrow hero-date">{clock.date}<i aria-hidden="true">·</i><time className="hero-time" dateTime={clock.iso}>{clock.time} EAT</time></span>
+          <h1 className="greeting">{clock.greeting}{me ? `, ${me.user.name.split(" ")[0]}` : ""}</h1>
+          <p className="hero-role">{me ? ROLE_LABEL[me.user.role] : ""}{me?.scope ? ` · ${me.scope.name || me.scope.site_host}` : ""}</p>
+          <div className="hero-chips">
+            <a href={me?.scope ? undefined : "#/sites"} className="hero-chip"><IconGlobe /><b>{sites.data ? sites.data.sites.length : "–"}</b><span>{me?.scope ? "your website" : "connected sites"}</span></a>
+            <a href={me?.scope ? undefined : "#/sites"} className="hero-chip live"><IconBroadcast /><b>{sites.data ? online : "–"}</b><span>live now</span></a>
+            <a href="#/chunks" className="hero-chip"><IconChunks /><b>{m ? num(m.chunks_pending_review) : "–"}</b><span>in review</span></a>
+            <a href="#/actions" className="hero-chip"><IconActions /><b>{m ? num(m.actions_awaiting_approval) : "–"}</b><span>need approval</span></a>
+          </div>
+        </section>
+        <div className="overview-kpis">
+          {!m ? <Skeleton kind="kpis" rows={6} h={110} /> : (
           <div className="kpi-grid kpi-compact">
             <Stat label="Events captured" value={num(m.events_total)} note={`${num(m.events_last_hour)} in the last hour`} icon={<IconEvents />} tone="blue" spark={<Spark values={last(t?.events)} />} />
             <Stat label="Awaiting review" value={num(m.chunks_pending_review)} note={`${num(m.chunks_indexed)} indexed`} icon={<IconChunks />} tone="blue" spark={<Spark values={last(t?.chunks)} tone="var(--w3-b)" />} />
@@ -100,7 +114,13 @@ export function OverviewPage({ metrics }: { metrics: Resource<Metrics> }) {
             <Stat label="Need approval" value={num(m.actions_awaiting_approval)} note={`${num(m.actions_completed)} done · ${num(m.actions_failed)} failed`} icon={<IconActions />} tone="blue" />
             <Stat label="Email drafts" value={num(m.emails_draft)} note={`${num(m.emails_approved)} approved`} icon={<IconMail />} tone="blue" />
             <Stat label="Latency p95" value={ms(m.processing_latency_ms.p95)} note={`p50 ${ms(m.processing_latency_ms.p50)}`} icon={<IconTimer />} tone="blue" />
-          </div>
+          </div>)}
+        </div>
+      </div>
+      {metrics.error && <ErrorNote message={metrics.error} retry={metrics.reload} />}
+      {m && !m.monitoring_enabled && <Banner>Monitoring is switched off for this tenant. New events are being rejected.</Banner>}
+      {!m ? <div className="stack"><Skeleton kind="chart" rows={1} h={180} /><Skeleton rows={2} h={120} /></div> : (
+        <>
 
           <div className="analytics-band">
             <Card className="band-main" title="Event throughput" icon={<IconChart />} sub="Events per hour, last 24 hours">

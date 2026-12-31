@@ -37,17 +37,17 @@ def normalise_role(role: str | None) -> str:
 
 PERMISSIONS: dict[str, set[str]] = {
     "administrator": {"*"},
+    # Data analysts and developers work with everything their connected website offers. Only server-level controls (users, sites, plans, keys) stay with the administrator.
     "data_analyst": {
-        "read", "finance:read", "finance:control", "chunks:review", "incidents:analyze", "actions:approve:analytical",
-        "knowledge:write", "outcomes:evaluate", "demo:simulate",
+        "read", "finance:read", "finance:control", "chunks:review", "incidents:analyze", "actions:approve:analytical", "actions:approve:marketing",
+        "actions:approve:engineering", "actions:approve:support", "resolutions:write", "knowledge:write", "outcomes:evaluate", "emails:approve", "demo:simulate", "logs:read",
     },
     "developer": {
-        "read", "finance:read", "chunks:review", "incidents:analyze", "actions:approve:engineering", "actions:approve:support",
-        "actions:approve:analytical", "resolutions:write", "knowledge:write", "logs:read",
+        "read", "finance:read", "finance:control", "chunks:review", "incidents:analyze", "actions:approve:engineering", "actions:approve:support", "actions:approve:marketing",
+        "actions:approve:analytical", "resolutions:write", "knowledge:write", "outcomes:evaluate", "emails:approve", "demo:simulate", "logs:read",
     },
-    "website_owner": {
-        "read", "finance:read", "finance:control", "emails:approve", "actions:approve:marketing", "actions:approve:analytical", "outcomes:evaluate",
-    },
+    # Website owners watch real-time analytics, change their plan and talk to the AI assistants. Everything else is read-only and backend logs are closed.
+    "website_owner": {"read", "finance:read"},
 }
 
 # Endpoints a website-ID session may never reach, whatever its role: they expose other tenants' sites, secrets or the server itself.

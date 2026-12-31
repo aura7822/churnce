@@ -12,6 +12,7 @@ export const TERMS: Clause[] = [
 ];
 export const DATA_CONSENT: Clause[] = [
   { h: "What is collected", p: "A random per-visit session id; page routes; element categories; timings, load and layout performance; device class and viewport; connection type; referrer category; counts of scripts that failed; scroll depth and time on page; commerce signals such as prices, currency, cart size and which payment methods are offered." },
+  { h: "Customer emails (contacts)", p: "If you tick this optional box, the extension reports an email address only when your own page exposes it (a data-churnce-email element, a churnce:customer-email meta tag or a mailto link in an account area). Nothing typed into a form is read. An address on its own never allows an email to be sent: the customer must have opted in." },
   { h: "Transactions (finance)", p: "When a page confirms or fails a payment, the extension may report the type, status, amount, currency, payment-method category and failure reason, with the site's own opaque reference, to power the liquidity and finance views." },
   { h: "What is never collected", p: "Keystrokes, form values, passwords, card or account numbers, payer names, emails, addresses, cookie names or values, page text, or any other personal or sensitive information. This is enforced in the extension before anything leaves the browser." },
   { h: "Your visitors", p: "You confirm that visitors are informed about this monitoring wherever the law requires (for example in your privacy notice). Data is anonymous usage data and is not sold." },

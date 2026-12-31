@@ -95,6 +95,7 @@ h1, h2 { letter-spacing: -.02em; }
   border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--w3-grad) border-box;
 }
 .chip-address b { font-family: var(--font-body); font-weight: 600; color: var(--ink); }
+.chip-role { margin-left: 3px; padding-left: 9px; border-left: 1px solid var(--line-strong); color: var(--accent-text); font: 700 10px var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .nav-lock { margin-left: auto; opacity: .7; }
 
 /* login */

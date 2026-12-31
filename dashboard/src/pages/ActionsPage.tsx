@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSubTab } from "../hooks/useSubTab";
 import { api } from "../services/api";
 import { useResource } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
@@ -9,6 +10,7 @@ import { IconActions, IconBug, IconCheck, IconMail, IconSend, IconTicket, IconX 
 import { ago, titleCase } from "../services/format";
 
 type Tab = "actions" | "emails";
+const ACTION_TABS = ["actions", "emails"] as const;
 
 /** The backend sends {factors, weights, eligible}. Accept that shape or a flat {name: number} map and ignore anything else. */
 function factorsOf(b: unknown): Record<string, number> {
@@ -89,7 +91,7 @@ function EmailCard({ e, onChanged }: { e: Email; onChanged: () => void }) {
 }
 
 export function ActionsPage() {
-  const [tab, setTab] = useState<Tab>("actions");
+  const [tab, setTab] = useSubTab<Tab>("actions", ACTION_TABS, "actions");
   const acts = useResource(api.recommendations, ["actions"]);
   const mails = useResource(api.emails, ["emails"]);
   const list = acts.data?.recommendations ?? [];

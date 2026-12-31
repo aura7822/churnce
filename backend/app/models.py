@@ -214,6 +214,7 @@ class Chunk(Base):
     paused_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # set while the queue is paused; the countdown is frozen at this instant
     manual_rank: Mapped[float | None] = mapped_column(Float, nullable=True)  # operator drag-and-drop position; beats the algorithm
     waiting: Mapped[bool] = mapped_column(Boolean, default=False)  # queued behind the active slots; countdown not started
+    armed: Mapped[bool] = mapped_column(Boolean, default=True)  # False until a person has opened the Chunks page; the countdown is frozen until then
 
 
 # ── Knowledge and retrieval ────────────────────────────────────────────────────

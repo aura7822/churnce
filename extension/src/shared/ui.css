@@ -342,3 +342,28 @@ body.loading .card * { visibility: hidden; }
 details.conn { border:2px dashed var(--brutal-black); padding:10px; } details.conn summary { cursor:pointer; font:700 12px var(--mono); text-transform:uppercase; }
 .flow li[data-s] { cursor:default; } .flow li.done[data-s] { cursor:pointer; }
 @media (max-width:640px) { .topbar { flex-direction:column; align-items:flex-start; gap:10px; } .cols-2 { grid-template-columns:1fr !important; } }
+
+/* ═════ Dark mode: matches the dashboard (dominant #00142A, secondary #B6E4FC, accent #F1554A) ═════ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:#00142a; --surface:#08213a; --well:#0d2c4a; --well-2:#13395d;
+  --ink:#dff1fd; --muted:#9fc2dc; --moss:#b6e4fc; --moss-hi:#d8f1ff; --moss-lo:#588cac; --moss-hover:#8fc5e2;
+  --light:#f1554a; --light-hi:#ff8177; --light-lo:#c54138;
+  --green:#58d68d; --amber:#f2b01e; --red:#ff7a70;
+  --brutal-black:#b6e4fc; --brutal-yellow:#f1554a; --brutal-paper:#08213a; --brutal-shadow:4px 4px 0 rgba(0,0,0,.55);
+}
+:root[data-theme="dark"] button:not(.secondary):not(.accent):not(.icon) { background:#b6e4fc; color:#00142a; }
+:root[data-theme="dark"] button.secondary, :root[data-theme="dark"] button.icon { background:var(--well); color:#b6e4fc; border-color:#588cac; }
+:root[data-theme="dark"] button.accent { background:#f1554a; color:#00142a; }
+:root[data-theme="dark"] button.accent:hover:not(:disabled) { background:#ff6a5f; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background:var(--well); color:var(--ink); }
+:root[data-theme="dark"] .head .ico { background:#b6e4fc; color:#00142a; border-color:#588cac; }
+:root[data-theme="dark"] .step-no { background:#f1554a; color:#00142a; border-color:#588cac; box-shadow:2px 2px 0 rgba(0,0,0,.5); }
+:root[data-theme="dark"] .logo { background:#b6e4fc; }
+
+/* smoother navigation: sections fade in, controls ease */
+main > *, .card { animation: ext-rise .28s cubic-bezier(.2,.7,.2,1) both; }
+main > *:nth-child(2) { animation-delay: .04s; } main > *:nth-child(3) { animation-delay: .08s; } main > *:nth-child(4) { animation-delay: .12s; }
+button, .card, input, select { transition: background-color .18s, color .18s, border-color .18s, transform .12s; }
+@keyframes ext-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { main > *, .card { animation: none; } }

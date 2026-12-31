@@ -8,8 +8,8 @@ import { AnalyserPage } from "./pages/AnalyserPage";
 import { useRoute } from "./hooks/useRoute";
 import { api } from "./services/api";
 import { NAV_BASE, Shell, type NavDef } from "./components/Shell";
-import { Button, Skeleton } from "./components/ui";
-import { IconLock } from "./components/icons";
+import { Button, PageSkeleton, Skeleton } from "./components/ui";
+import { IconEye, IconLock, IconRedact } from "./components/icons";
 import { Boot } from "./components/Boot";
 import { LoginFilm } from "./components/LoginFilm";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -22,6 +22,8 @@ import { ActionsPage } from "./pages/ActionsPage";
 import { EmailsPage } from "./pages/EmailsPage";
 import { Forbidden } from "./components/Forbidden";
 import { ROLE_LABEL } from "./services/format";
+import { SupportPage } from "./pages/SupportPage";
+import { ringBell } from "./hooks/useBell";
 import { SitesPage } from "./pages/SitesPage";
 import { DocsPage } from "./pages/DocsPage";
 import { ProPage } from "./pages/ProPage";
@@ -30,19 +32,16 @@ import { SiteOwnLogs } from "./components/SiteOwnLogs";
 import { SystemProvider, useSystem } from "./hooks/useSystem";
 import { useEntitlements } from "./hooks/useEntitlements";
 
-const DEMO_ACCOUNTS: [string, string][] = [
-  ["admin@churnce.demo", ROLE_LABEL.administrator],
-  ["analyst@churnce.demo", ROLE_LABEL.data_analyst],
-  ["engineer@churnce.demo", ROLE_LABEL.developer],
-  ["marketing@churnce.demo", ROLE_LABEL.website_owner],
-];
 /** Pages that matter to each website role. Anything else is a custom 404 for that role, so people only ever see pages tied to their work. */
+const ALL_SITE = ["overview", "events", "chunks", "rag", "governance", "finance", "analyser", "actions", "emails", "logs", "pro", "docs", "support"];
 const ROLE_ROUTES: Record<string, string[]> = {
-  website_owner: ["overview", "events", "finance", "actions", "emails", "pro", "docs"],
-  data_analyst: ["overview", "events", "chunks", "rag", "governance", "finance", "analyser", "actions", "emails", "pro", "docs"],
-  developer: ["overview", "events", "chunks", "rag", "governance", "analyser", "logs", "pro", "docs"],
+  // Website Owner: read-only views of the live analytics, plans, navigation and the AI chat. No backend logs.
+  website_owner: ["overview", "events", "chunks", "finance", "actions", "emails", "pro", "docs", "support"],
+  // Analysts and developers open every section relevant to their connected website.
+  data_analyst: ALL_SITE,
+  developer: ALL_SITE,
 };
-const KNOWN_ROUTES = new Set([...NAV_BASE.map((n) => n.id), "docs", "rag", "governance"]);
+const KNOWN_ROUTES = new Set([...NAV_BASE.map((n) => n.id), "docs", "rag", "governance", "support"]);
 
 function DocsUpdateNotifier() {
   const toast = useToast();
@@ -55,6 +54,21 @@ function DocsUpdateNotifier() {
   return null;
 }
 
+/** Extension → dashboard pings and the answers to dashboard → extension pings. A bell tone plays with the toast.
+ *  Administrators hear every site; a website-ID session only hears its own website. */
+function PingNotifier() {
+  const toast = useToast();
+  const { me } = useAuth();
+  useLiveMessages((m) => {
+    if (m.type !== "extension_ping" && m.type !== "extension_pong") return;
+    const host = typeof m.host === "string" ? m.host : "";
+    if (me?.scope && me.scope.site_host !== host) return;
+    ringBell();
+    toast.ok(m.type === "extension_ping" ? `Ping received from ${host || "an extension"}` : `${host || "The extension"} answered your ping: pong received`);
+  });
+  return null;
+}
+
 function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void }) {
   const { login, loginSite } = useAuth();
   const { killed } = useSystem();
@@ -62,6 +76,7 @@ function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void })
   const [websiteId, setWebsiteId] = useState(() => (/[?&]site=([\w-]+)/.exec(location.hash)?.[1] ?? "").toUpperCase());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,25 +119,27 @@ function Login({ onStart, onFail }: { onStart: () => void; onFail: () => void })
                 <label htmlFor="wid">Website ID</label>
                 <input id="wid" className="input mono" autoComplete="username" placeholder="WS-ABC123" required value={websiteId} onChange={(e) => setWebsiteId(e.target.value.toUpperCase())} />
               </div>
-              <span className="hint">Your role is read from these credentials. A website-ID session only sees that website.</span>
             </>
           )}
           <div className="field">
             <label htmlFor="password">Password</label>
-            <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="password-entry">
+              <input id="password" className="input" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button
+                type="button"
+                className="password-peek"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                title={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <IconRedact /> : <IconEye />}
+              </button>
+            </div>
           </div>
           {killed && <div className="banner" role="status">The system is paused by an administrator. Only administrators can sign in until it is restored.</div>}
           {error && <div className="banner" role="alert">{error}</div>}
           <Button variant="clay" busy={busy} icon={<IconLock />} type="submit">Enter control room</Button>
-          {tab === "account" && <div>
-            <div className="label" style={{ marginBottom: 8 }}>Local demo accounts</div>
-            <div className="demo-accounts">
-              {DEMO_ACCOUNTS.map(([addr, label]) => (
-                <button type="button" key={addr} className="chip" onClick={() => { setEmail(addr); setPassword("Churnce!2026"); }}>{label}</button>
-              ))}
-            </div>
-            <p className="hint" style={{ marginTop: 8 }}>Only present when the backend runs with SEED_DEMO=true.</p>
-          </div>}
         </form>
       </div>
     </div>
@@ -148,7 +165,8 @@ function Authed() {
   const planLocked = (id: string) => scoped && ((id === "analyser" && !has("analyser")) || (id === "finance" && !has("finance")));
   const nav = useMemo<NavDef[]>(() => NAV_BASE.filter((n) => !roleList || roleList.includes(n.id)).map((n) => {
     const pip = n.id === "chunks" ? m?.chunks_pending_review : n.id === "actions" ? m?.actions_awaiting_approval : 0;
-    return { ...n, pip: pip || undefined, locked: !allowed(n.id, n.perm) || planLocked(n.id) };
+    const hint = n.id === "chunks" && (m?.chunks_pending_review ?? 0) > 0 ? "view processing" : n.id === "emails" && (m?.emails_draft ?? 0) > 0 ? "drafts ready" : undefined;
+    return { ...n, pip: pip || undefined, hint, locked: !allowed(n.id, n.perm) || planLocked(n.id) };
   }), [m, me, has("analyser"), has("finance")]); // eslint-disable-line react-hooks/exhaustive-deps
   const def = NAV_BASE.find((n) => n.id === route);
 
@@ -169,13 +187,17 @@ function Authed() {
       case "emails": return <EmailsPage />;
       case "sites": return <SitesPage />;
       case "docs": return <DocsPage />;
+      case "support": return <SupportPage />;
       case "logs": return scoped ? <SiteOwnLogs /> : <LogsPage />;
       default: return <OverviewPage metrics={metrics} />;
     }
   })();
 
+  // A short skeleton on every section change, so opening a page always looks like the loading state the data will fill.
+  const [settled, setSettled] = useState(true);
+  useEffect(() => { setSettled(false); const t = setTimeout(() => setSettled(true), 260); return () => clearTimeout(t); }, [route]);
   if (!me) return null;
-  return <Shell route={route} nav={nav}><DocsUpdateNotifier /><ErrorBoundary resetKey={`${route}|${view.host ?? ""}`}><div key={view.host ?? "all"} style={{ display: "contents" }}>{page}</div></ErrorBoundary></Shell>;
+  return <Shell route={route} nav={nav}><DocsUpdateNotifier /><PingNotifier /><ErrorBoundary resetKey={`${route}|${view.host ?? ""}`}><div key={view.host ?? "all"} style={{ display: "contents" }}>{settled ? page : <PageSkeleton />}</div></ErrorBoundary></Shell>;
 }
 
 /** `#/access?code=…` is the single-use sign-in link a site owner receives from the extension. */

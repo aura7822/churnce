@@ -179,6 +179,9 @@ def _build_chunk(db: Session, session: SessionRec, cfg: MonitoringConfig, group:
         review_mode="manual" if manual else "auto",
         review_deadline=None if manual else now + timedelta(seconds=cfg.review_seconds or settings.review_seconds),
         simulated=session.simulated,
+        # The countdown only starts once a person has opened the Chunks page (see chunk_pipeline.arm_chunks).
+        armed=bool(manual),
+        paused_at=None if manual else now,
     )
     db.add(chunk)
     db.flush()

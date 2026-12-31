@@ -29,7 +29,7 @@ from .utils import iso, sha256, utcnow
 router = APIRouter()
 settings = get_settings()
 log = logging.getLogger("churnce.workspace")
-CONSENT_SCOPES = ("session", "cookies", "user_data", "finance")
+CONSENT_SCOPES = ("session", "cookies", "user_data", "finance", "contacts")
 ONLINE_SECONDS = 90
 FEED_CAPACITY = 500
 
@@ -136,7 +136,7 @@ def _own_site(db: Session, site_id: str, p: Principal) -> ConnectedSite:
 
 # ───────────────────────── extension → backend ─────────────────────────
 class ConsentIn(BaseModel):
-    scopes: list[Literal["session", "cookies", "user_data", "finance"]] = Field(default_factory=list, max_length=4)
+    scopes: list[Literal["session", "cookies", "user_data", "finance", "contacts"]] = Field(default_factory=list, max_length=5)
     accepted_at: str | None = Field(default=None, max_length=40)
     extension_version: str | None = Field(default=None, max_length=20)
 
@@ -167,7 +167,7 @@ def heartbeat(body: HeartbeatIn, cfg: MonitoringConfig = Depends(ingest_config),
     domains = [d.lower() for d in (cfg.authorized_domains or [])]
     if not host or not any(host == d or (d.startswith("*.") and host.endswith(d[1:])) for d in domains):
         raise HTTPException(403, "That domain is not authorised for this tenant")
-    from .siteops import _check_site_usable, pending_ping, system_state
+    from .siteops import _check_site_usable, extension_halted, pending_ping, system_state
     site = _site(db, cfg.org_id, host)
     if site.status in ("blacklisted", "clobbered"):
         _check_site_usable(site)
@@ -192,7 +192,7 @@ def heartbeat(body: HeartbeatIn, cfg: MonitoringConfig = Depends(ingest_config),
     premium = premium_blob(db, cfg.org_id, host)
     db.commit()
     return {"ok": True, "site_id": site.id, "role": site.role, "access_enabled": site.access_enabled, "premium": premium, "finance_capture": capture, **ser_identity(ident),
-            "killed": system_state(db)["killed"], "suspended": site.status == "suspended", "site_type": site.site_type, "ping_id": pending_ping(db, site), "server_time": iso(utcnow())}
+            "killed": system_state(db)["killed"] or extension_halted(db, cfg.org_id, host), "suspended": site.status == "suspended", "site_type": site.site_type, "ping_id": pending_ping(db, site), "server_time": iso(utcnow())}
 
 
 class AccessIn(BaseModel):

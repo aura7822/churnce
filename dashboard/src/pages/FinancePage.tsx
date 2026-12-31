@@ -13,6 +13,7 @@ import { Upsell } from "./finance/Upsell";
 import { PingBar, CaptureControls, SyncPanel, LogTerminal } from "./finance/Capture";
 import { hms } from "./finance/common";
 import { CompetitiveIntelligence } from "./finance/Competitive";
+import { useSubTab } from "../hooks/useSubTab";
 import { useEntitlements } from "../hooks/useEntitlements";
 import { Locked } from "../components/Locked";
 import { useCapture } from "./finance/useCapture";
@@ -197,6 +198,7 @@ function Cashflow({ site, setSite, isAdmin }: { site: string | null; setSite: (s
 
 
 type Tab = "weekly" | "cashflow" | "positions" | "forecast" | "stress" | "working" | "pooling" | "compliance" | "competitive";
+const FIN_TABS = ["weekly", "cashflow", "positions", "forecast", "stress", "working", "pooling", "compliance", "competitive"] as const;
 const TABS: { id: Tab; label: string }[] = [
   { id: "weekly", label: "Weekly report" }, { id: "cashflow", label: "Cashflow" }, { id: "positions", label: "Cash positions" }, { id: "forecast", label: "Forecast" }, { id: "stress", label: "Stress tests" },
   { id: "working", label: "Working capital" }, { id: "pooling", label: "Pooling & sweeps" }, { id: "compliance", label: "Compliance" }, { id: "competitive", label: "Competitive intelligence" },
@@ -217,7 +219,7 @@ export function FinancePage() {
   const isAdmin = can("users:manage");
   const canControl = can("finance:control");
   const { has } = useEntitlements();
-  const [tab, setTab] = useState<Tab>("cashflow");
+  const [tab, setTab] = useSubTab<Tab>("finance", FIN_TABS, "cashflow");
   const goldTab = (t: Tab) => (t === "forecast" || t === "competitive") && !has(t);
   const [site, setSite] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -251,21 +253,17 @@ export function FinancePage() {
   if (premiumRequired) return <Upsell isAdmin={isAdmin} scoped={scoped} access={access.data} onActivate={activate} onSubscribe={subscribe} busy={busy} />;
   const st = cap.status;
   const showSync = !!st && (cap.syncing || st.state === "running");
-  const centsPanel = <>
-    <div className="fin-cents-launcher"><CentsChip open={centsOpen} onToggle={() => setCentsOpen((o) => !o)} /></div>
-    <Analyst ready={!!s && (s.transactions ?? 0) > 0} open={centsOpen} onClose={() => setCentsOpen(false)} />
-  </>;
-
   return (
     <div className="page fin-page">
       <PageHead eyebrow="" title="Finance liquidity Engine"
         lede="＄₱€￥₣"
-        actions={<Trial access={access.data} />} />
+        actions={<div className="fin-head-actions"><Trial access={access.data} /><CentsChip open={centsOpen} onToggle={() => setCentsOpen((o) => !o)} /></div>} />
+      {/* Docked in the page flow, directly under the header: opening it pushes the sections below down instead of covering them. */}
+      {centsOpen && <div className="cents-dock"><Analyst ready={!!s && (s.transactions ?? 0) > 0} open onClose={() => setCentsOpen(false)} /></div>}
       <PingBar status={st} />
       <div className="fin-top">
         <CaptureControls status={st} busy={cap.busy} canControl={canControl} error={cap.error} onAct={(a) => void act(a)} />
-        {st ? showSync ? <SyncPanel status={st} active={cap.syncing} beforeLogs={centsPanel} /> : <Card title="Capture logs" icon={<IconTerminal />}>
-          {centsPanel}
+        {st ? showSync ? <SyncPanel status={st} active={cap.syncing} /> : <Card title="Capture logs" icon={<IconTerminal />}>
           <LogTerminal logs={st.logs} open />
         </Card> : null}
       </div>

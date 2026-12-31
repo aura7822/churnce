@@ -3,9 +3,10 @@
  *  - session:   a session identifier is created per visit and activity is tied to it (cookie VALUES are never read).
  *  - cookies:   only counts and flags (total, session, secure, httpOnly) are summarised. Optional.
  *  - finance:   Premium. Transaction type, status, amount, currency, method category, failure reason, optional bank label and due date, for the liquidity engine.
+ *  - contacts:  Optional. Email addresses the website itself exposes (an account element, a declared meta tag or a mailto link) so the owner can email customers who opted in. Never read from form fields while typing.
  *  - user_data: non-personal usage data: routes, element categories, timings, outcomes. Never form values, keystrokes or identity.
  */
-export type Scope = "session" | "cookies" | "user_data" | "finance";
+export type Scope = "session" | "cookies" | "user_data" | "finance" | "contacts";
 export const REQUIRED_SCOPES: Scope[] = ["session", "user_data"];
 export interface Consent { scopes: Scope[]; acceptedAt: string; extensionVersion: string }
 
@@ -13,6 +14,7 @@ export const SCOPE_COPY: Record<Scope, { title: string; reads: string; never: st
   session: { title: "Session", reads: "A random per-visit session id and the order of events inside it, so friction can be seen as a journey.", never: "Login state, tokens or any cookie value.", required: true },
   user_data: { title: "Usage data", reads: "Page routes, element categories, timings and outcomes (for example 'checkout button clicked 4 times').", never: "Keystrokes, form values, names, emails, payment details or any personal or sensitive information.", required: true },
   finance: { title: "Transactions (Premium)", reads: "Transaction type, status, amount, currency, payment-method category and failure reason, plus the site's own opaque reference.", never: "Card or account numbers, payer names, emails, addresses or any payer identity.", required: false },
+  contacts: { title: "Customer emails", reads: "An email address only when the page itself exposes it: a data-churnce-email element, a churnce:customer-email meta tag, or a mailto link in an account area.", never: "Anything typed into form fields, passwords, payment details. An address alone never allows sending: the customer must have opted in.", required: false },
   cookies: { title: "Cookies", reads: "Counts and flags only: how many cookies, how many are session, secure or HttpOnly cookies.", never: "Cookie names and values.", required: false },
 };
 

@@ -50,10 +50,12 @@ def _gate(db: Session, p: Principal) -> set[str] | None:
     host = _host(p)
     if p.viewing:  # an administrator inspecting one website keeps full access to its data
         return {p.site_host}
-    if not plans.is_premium(db, p.org_id, host):
+    if p.scoped:  # a website session follows its own plan: Ruby, Gold or the trial it started
         from .siteops import entitlements
-        if p.scoped and entitlements(db, p)["features"]["finance"]:  # Ruby or Gold on this website
+        if entitlements(db, p)["features"]["finance"]:
             return {host}
+        raise HTTPException(402, "Finance and liquidity is part of the Ruby plan. Start your free trial or subscribe from Pro features.")
+    if not plans.is_premium(db, p.org_id, host):
         raise HTTPException(402, "Finance and liquidity is part of the Ruby plan. Open Pro features to subscribe.")
     return plans.allowed_hosts(db, p.org_id, host)
 

@@ -48,17 +48,32 @@ FEATURE_NEEDS = {"analyser": "ruby", "finance": "ruby", "competitive": "gold", "
 PAGE_FEATURE = {"analyser": "analyser", "finance": "finance"}
 
 
-def catalogue() -> list[dict[str, Any]]:
+def plan_config(db: Session | None) -> dict[str, Any]:
+    """Built-in prices merged with the administrator's global overrides (stored once, applied to every website)."""
+    prices = {k: dict(v["prices"]) for k, v in PLANS.items()}
+    listm, days = dict(LIST_MONTHLY), FREE_DAYS
+    row = db.get(SystemFlag, "plans") if db is not None else None
+    if row and isinstance(row.value, dict):
+        for pid, per in (row.value.get("prices") or {}).items():
+            if pid in prices and isinstance(per, dict):
+                prices[pid].update({k: int(v) for k, v in per.items() if k in prices[pid] and isinstance(v, (int, float))})
+        listm.update({k: int(v) for k, v in (row.value.get("list_monthly") or {}).items() if k in listm and isinstance(v, (int, float))})
+        days = int(row.value.get("free_days") or days)
+    return {"prices": prices, "list_monthly": listm, "free_days": days}
+
+
+def catalogue(db: Session | None = None) -> list[dict[str, Any]]:
+    cfg = plan_config(db)
     out = []
     for pid, p in PLANS.items():
         opts = []
-        for period, price in p["prices"].items():
+        for period, price in cfg["prices"][pid].items():
             months = PERIOD_MONTHS.get(period)
-            list_total = LIST_MONTHLY.get(pid, 0) * months if months else 0
+            list_total = cfg["list_monthly"].get(pid, 0) * months if months else 0
             opts.append({"period": period, "months": months, "price_kes": price, "list_price_kes": list_total or None,
                          "discount_pct": round((1 - price / list_total) * 100) if list_total and price < list_total else 0,
                          "per_month_kes": round(price / months) if months else 0})
-        out.append({"id": pid, "name": p["name"], "tagline": p["tagline"], "features": p["features"], "options": opts})
+        out.append({"id": pid, "name": p["name"], "tagline": p["tagline"] if pid != "free" else f"Try the Ruby features free for {cfg['free_days']} days", "features": p["features"], "options": opts})
     return out
 
 
@@ -111,16 +126,18 @@ def restore(p: Principal = Depends(require_unscoped("*")), db: Session = Depends
 
 
 # ───────────────────────── plans and entitlements ─────────────────────────
-def site_plan(site: ConnectedSite, now: datetime | None = None) -> dict[str, Any]:
+def site_plan(site: ConnectedSite, now: datetime | None = None, free_days: int = FREE_DAYS) -> dict[str, Any]:
+    """`effective` is the plan whose features apply right now. The free trial is started manually (Ruby features while it runs); a paid plan runs until its end date."""
     now = now or utcnow()
-    started = site.plan_started_at or site.first_seen or now
-    if site.plan in ("ruby", "gold") and site.plan_ends_at and site.plan_ends_at > now:
-        return {"plan": site.plan, "period": site.plan_period, "active": True, "ends_at": iso(site.plan_ends_at), "seconds_left": int((site.plan_ends_at - now).total_seconds()), "expired": False}
-    if site.plan in ("ruby", "gold"):  # a paid plan that ran out
-        return {"plan": site.plan, "period": site.plan_period, "active": False, "ends_at": iso(site.plan_ends_at), "seconds_left": 0, "expired": True}
-    ends = site.plan_ends_at or started + timedelta(days=FREE_DAYS)
-    left = int((ends - now).total_seconds())
-    return {"plan": "free", "period": "trial", "active": left > 0, "ends_at": iso(ends), "seconds_left": max(0, left), "expired": left <= 0}
+    if site.plan in ("ruby", "gold"):
+        live = bool(site.plan_ends_at and site.plan_ends_at > now)
+        return {"plan": site.plan, "period": site.plan_period, "active": live, "effective": site.plan if live else "free", "trial": "none", "ends_at": iso(site.plan_ends_at),
+                "seconds_left": int((site.plan_ends_at - now).total_seconds()) if live else 0, "expired": not live}
+    if site.plan_period == "trial" and site.plan_started_at and site.plan_ends_at:
+        left = int((site.plan_ends_at - now).total_seconds())
+        return {"plan": "free", "period": "trial", "active": left > 0, "effective": "ruby" if left > 0 else "free", "trial": "running" if left > 0 else "ended",
+                "ends_at": iso(site.plan_ends_at), "seconds_left": max(0, left), "expired": left <= 0}
+    return {"plan": "free", "period": "trial", "active": False, "effective": "free", "trial": "available", "ends_at": None, "seconds_left": free_days * 86400, "expired": False}
 
 
 def entitlements(db: Session, p: Principal) -> dict[str, Any]:
@@ -132,8 +149,7 @@ def entitlements(db: Session, p: Principal) -> dict[str, Any]:
     if not site:
         return {"plan": "free", "active": False, "expired": True, "seconds_left": 0, "ends_at": None, "features": {k: False for k in FEATURE_NEEDS}, "scope": "site"}
     sp = site_plan(site)
-    eff = sp["plan"] if sp["active"] else "free"
-    return {**sp, "features": {k: sp["active"] and RANK[eff] >= RANK[need] for k, need in FEATURE_NEEDS.items()}, "site_status": site.status, "scope": "site"}
+    return {**sp, "features": {k: RANK[sp["effective"]] >= RANK[need] for k, need in FEATURE_NEEDS.items()}, "site_status": site.status, "scope": "site"}
 
 
 def require_feature(db: Session, p: Principal, feature: str) -> None:
@@ -147,24 +163,24 @@ def enforce_site_state(db: Session, p: Principal, path: str) -> None:
     """Called for every authenticated request: the kill switch, suspended or blacklisted sites and an ended free period stop the session."""
     st = system_state(db)
     is_admin = "*" in PERMISSIONS.get(p.role, set())
+    if path != "/me" and not path.startswith(("/me/halt", "/me/resume", "/auth", "/system")) and user_halt(db, p)["dashboard"]:
+        raise HTTPException(423, "Your dashboard is paused. Press the power button to resume.")
     if st["killed"] and not is_admin:
         raise HTTPException(423, "The system has been halted by an administrator. It will reload when it is restored.")
     if p.scoped and not p.viewing:
         site = db.scalar(select(ConnectedSite).where(ConnectedSite.org_id == p.org_id, ConnectedSite.host == p.site_host))
         if site and site.status != "active":
             raise HTTPException(423, f"This website is {site.status}. Contact the administrator.")
-        if site and not path.startswith(("/me", "/plans", "/auth", "/system")) and not site_plan(site)["active"]:
-            raise HTTPException(402, "Your plan has ended. Open Pro features to subscribe.")
 
 
 @router.get("/plans")
-def list_plans():
-    return {"plans": catalogue(), "currency": "KES", "free_days": FREE_DAYS, "billing": "Payment processing is not connected yet: subscribing records the plan and its end date."}
+def list_plans(db: Session = Depends(get_db)):
+    return {"plans": catalogue(db), "currency": "KES", "free_days": plan_config(db)["free_days"], "billing": "Payment processing is not connected yet: subscribing records the plan and its end date."}
 
 
 @router.get("/me/entitlements")
 def my_entitlements(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
-    return {**entitlements(db, p), "role": p.role, "plans": catalogue()}
+    return {**entitlements(db, p), "role": p.role, "plans": catalogue(db), "free_days": plan_config(db)["free_days"]}
 
 
 class SubscribeIn(BaseModel):
@@ -174,7 +190,8 @@ class SubscribeIn(BaseModel):
 
 @router.post("/plans/subscribe")
 def subscribe(body: SubscribeIn, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
-    if body.period not in PLANS[body.plan]["prices"]:
+    prices = plan_config(db)["prices"][body.plan]
+    if body.period not in prices:
         raise HTTPException(422, f"{PLANS[body.plan]['name']} is not sold {body.period}ly")
     if not p.scoped:
         raise HTTPException(422, "Plans belong to a website. Sign in with a website ID, or choose a website to view first.")
@@ -188,10 +205,10 @@ def subscribe(body: SubscribeIn, p: Principal = Depends(current_principal), db: 
     base = site.plan_ends_at if cur["active"] and site.plan in ("ruby", "gold") and site.plan_ends_at else now  # renewing extends the running period
     site.plan, site.plan_period, site.plan_started_at = body.plan, body.period, now
     site.plan_ends_at = base + timedelta(days=PERIOD_DAYS[body.period])
-    audit(db, p.org_id, p.actor, "plan_subscribed", "site", site.id, cur["plan"], body.plan, {"period": body.period, "price_kes": PLANS[body.plan]["prices"][body.period]})
+    audit(db, p.org_id, p.actor, "plan_subscribed", "site", site.id, cur["plan"], body.plan, {"period": body.period, "price_kes": prices[body.period]})
     feed.add(p.org_id, site.host, "log", "INFO", f"Plan {PLANS[body.plan]['name']} ({body.period}) recorded")
     db.commit()
-    return {"ok": True, "entitlements": entitlements(db, p), "price_kes": PLANS[body.plan]["prices"][body.period], "note": "Payment is not connected yet; the plan was recorded without charging."}
+    return {"ok": True, "entitlements": entitlements(db, p), "price_kes": prices[body.period], "note": "Payment is not connected yet; the plan was recorded without charging."}
 
 
 # ───────────────────────── extension: enrol, credentials, ping ─────────────────────────
@@ -219,7 +236,7 @@ class EnrolIn(BaseModel):
 
 @router.post("/sites/enrol")
 def enrol(body: EnrolIn, cfg: MonitoringConfig = Depends(ingest_config), db: Session = Depends(get_db)):
-    """Extension: connect a website (idempotent) and record the type the extension detected or the owner chose. Starts the 30-day free period once."""
+    """Extension: connect a website (idempotent) and record the type the extension detected or the owner chose. The free trial is started manually from the dashboard."""
     limiter.check(f"enrol:{cfg.id}", 40)
     st = system_state(db)
     if st["killed"]:
@@ -233,10 +250,8 @@ def enrol(body: EnrolIn, cfg: MonitoringConfig = Depends(ingest_config), db: Ses
         _check_site_usable(site)
     _authorise_host(cfg, host)
     site = site or _site(db, cfg.org_id, host)
-    first = site.plan_started_at is None
-    if first:
-        site.plan_started_at = utcnow()
-        site.plan, site.plan_period, site.plan_ends_at = "free", "trial", utcnow() + timedelta(days=FREE_DAYS)
+    if not site.plan:
+        site.plan, site.plan_period = "free", "trial"  # the free trial is started by the owner from Pro features, not at enrolment
     site.site_type = body.site_type if body.site_type in SITE_TYPES else site.site_type or "other"
     site.last_seen = utcnow()
     db.commit()
@@ -283,7 +298,7 @@ def create_credentials(body: CredIn, cfg: MonitoringConfig = Depends(ingest_conf
         raise HTTPException(404, "Connect the website first")
     _check_site_usable(site)
     if db.scalar(select(SiteCredential.id).where(SiteCredential.site_id == site.id, SiteCredential.role == body.role)):
-        raise HTTPException(409, f"{host} already has a {ROLE_LABELS[body.role]} login. Each website can hold a role only once; use the saved credentials or ask an administrator to reset them.")
+        raise HTTPException(409, f"{host} already has a {ROLE_LABELS[body.role]} login. Each website can hold a role only once. Change the role to create a different login, or use the saved credentials.")
     name, owner = _name(body.name), _name(body.owner_name)
     code, password = _new_code(db), _new_password()
     db.add(SiteCredential(site_id=site.id, org_id=cfg.org_id, role=body.role, website_code=code, password_hash=hash_password(password)))
@@ -315,6 +330,8 @@ def extension_ping(body: PingOut, cfg: MonitoringConfig = Depends(ingest_config)
     if site:
         site.last_seen = utcnow()
         db.commit()
+        ident = ident_for(db, site.id)
+        notify(db, cfg.org_id, {"type": "extension_ping", "host": host, "name": (getattr(ident, "name", "") or host)})
     return {"pong": True, "server_time": iso(utcnow()), "killed": system_state(db)["killed"], "site_known": bool(site)}
 
 
@@ -325,6 +342,8 @@ def answer_ping(ping_id: str, cfg: MonitoringConfig = Depends(ingest_config), db
         raise HTTPException(404, "Ping not found")
     rec.answered_at = rec.answered_at or utcnow()
     db.commit()
+    site = db.get(ConnectedSite, rec.site_id)
+    notify(db, cfg.org_id, {"type": "extension_pong", "host": site.host if site else "", "ping_id": ping_id})
     return {"ok": True}
 
 
@@ -454,6 +473,8 @@ def guard_ingest(db: Session, cfg: MonitoringConfig, host: str) -> None:
     if system_state(db)["killed"]:
         raise HTTPException(423, "The system is halted by an administrator")
     h = _clean_host((host or "").split(":")[0])
+    if extension_halted(db, cfg.org_id, h):
+        raise HTTPException(423, "The extension for this website was paused from the dashboard")
     site = db.scalar(select(ConnectedSite).where(ConnectedSite.org_id == cfg.org_id, ConnectedSite.host == h))
     if site:
         _check_site_usable(site)
@@ -464,7 +485,7 @@ def site_feature_active(db: Session, org_id: str, host: str | None, feature: str
     if not site or site.status != "active":
         return False
     sp = site_plan(site)
-    return sp["active"] and RANK[sp["plan"]] >= RANK[FEATURE_NEEDS[feature]]
+    return RANK[sp["effective"]] >= RANK[FEATURE_NEEDS[feature]]
 
 
 # ───────────────────────── developer (website-ID session): this site's own logs ─────────────────────────
@@ -477,3 +498,120 @@ def my_site_logs(after: int = Query(0, ge=0), kind: Literal["log", "activity"] |
     if not p.can("logs:read"):
         raise HTTPException(403, f"Your role ({p.role}) cannot read logs")
     return {"host": p.site_host, "rows": feed.since(p.org_id, p.site_host or "", after, kind, limit), "server_time": iso(utcnow())}
+
+
+# ───────────────────────── free trial (manual) and the administrator's plan editor ─────────────────────────
+@router.post("/plans/start-trial")
+def start_trial(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+    """Any website-ID session may start the website's free trial once. The countdown starts now and the Ruby features open until it ends."""
+    if not p.scoped:
+        raise HTTPException(422, "Free trials belong to a website. Sign in with a website ID first.")
+    site = db.scalar(select(ConnectedSite).where(ConnectedSite.org_id == p.org_id, ConnectedSite.host == p.site_host))
+    if not site:
+        raise HTTPException(404, "Site not found")
+    cur = site_plan(site)
+    if cur["trial"] == "running":
+        return {"ok": True, "entitlements": entitlements(db, p), "note": "The trial is already running."}
+    if cur["trial"] == "ended" or site.plan in ("ruby", "gold"):
+        raise HTTPException(409, "This website has already used its free trial.")
+    days = plan_config(db)["free_days"]
+    now = utcnow()
+    site.plan, site.plan_period, site.plan_started_at, site.plan_ends_at = "free", "trial", now, now + timedelta(days=days)
+    audit(db, p.org_id, p.actor, "trial_started", "site", site.id, None, "free_trial", {"days": days})
+    feed.add(p.org_id, site.host, "log", "INFO", f"Free trial started ({days} days)")
+    db.commit()
+    return {"ok": True, "entitlements": entitlements(db, p), "note": f"Your {days}-day free trial has started."}
+
+
+class PlanEditIn(BaseModel):
+    prices: dict[str, dict[str, int]] = Field(default_factory=dict)
+    list_monthly: dict[str, int] = Field(default_factory=dict)
+    free_days: int | None = Field(default=None, ge=1, le=365)
+
+
+@router.put("/admin/plans")
+def edit_plans(body: PlanEditIn, p: Principal = Depends(require_unscoped("*")), db: Session = Depends(get_db)):
+    """Administrators edit the price plans once and every website sees the new prices immediately."""
+    cfg = plan_config(db)
+    for pid, per in body.prices.items():
+        if pid not in cfg["prices"] or pid == "free":
+            raise HTTPException(422, f"Unknown plan {pid}")
+        for period, v in per.items():
+            if period not in cfg["prices"][pid] or not 0 < v <= 10_000_000:
+                raise HTTPException(422, f"Invalid price for {pid} {period}")
+            cfg["prices"][pid][period] = v
+    for pid, v in body.list_monthly.items():
+        if pid not in cfg["list_monthly"] or not 0 < v <= 10_000_000:
+            raise HTTPException(422, f"Invalid list price for {pid}")
+        cfg["list_monthly"][pid] = v
+    if body.free_days:
+        cfg["free_days"] = body.free_days
+    row = db.get(SystemFlag, "plans") or SystemFlag(key="plans", value={})
+    row.value, row.updated_at = cfg, utcnow()
+    db.merge(row)
+    audit(db, p.org_id, p.actor, "plans_edited", "system", "plans", None, None, cfg)
+    db.commit()
+    notify(db, p.org_id, {"type": "plans_updated"})
+    return {"plans": catalogue(db), "free_days": cfg["free_days"], "editable": {"prices": cfg["prices"], "list_monthly": cfg["list_monthly"]}}
+
+
+@router.get("/admin/plans")
+def get_plan_editor(p: Principal = Depends(require_unscoped("*")), db: Session = Depends(get_db)):
+    cfg = plan_config(db)
+    return {"plans": catalogue(db), "free_days": cfg["free_days"], "editable": {"prices": cfg["prices"], "list_monthly": cfg["list_monthly"]}}
+
+
+# ───────────────────────── per-user pause: dashboard, extension or both ─────────────────────────
+class HaltIn(BaseModel):
+    dashboard: bool = False
+    extension: bool = False
+
+
+def user_halt(db: Session, p: Principal) -> dict[str, Any]:
+    row = db.get(SystemFlag, f"uhalt:{p.id}")
+    v = (row.value or {}) if row else {}
+    return {"dashboard": bool(v.get("dashboard")), "extension": bool(v.get("extension")), "since": v.get("since"), "host": v.get("host")}
+
+
+def extension_halted(db: Session, org_id: str, host: str | None) -> bool:
+    if not host:
+        return False
+    row = db.get(SystemFlag, f"xhalt:{org_id}:{host}")
+    return bool(row and (row.value or {}).get("on"))
+
+
+def _site_host_for(p: Principal) -> str | None:
+    return p.site_host  # a website-ID session, or an administrator viewing one website
+
+
+@router.get("/me/halt")
+def my_halt(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+    return {**user_halt(db, p), "can_stop_extension": bool(_site_host_for(p)), "host": _site_host_for(p)}
+
+
+@router.post("/me/halt")
+def halt_me(body: HaltIn, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+    """Pause only what belongs to the person who pressed it: their dashboard session, the extension of their website, or both."""
+    if not (body.dashboard or body.extension):
+        raise HTTPException(422, "Choose the dashboard, the extension, or both")
+    host = _site_host_for(p)
+    if body.extension and not host:
+        raise HTTPException(422, "Choose a website to view first. The extension belongs to a website.")
+    now = iso(utcnow())
+    db.merge(SystemFlag(key=f"uhalt:{p.id}", value={"dashboard": body.dashboard, "extension": body.extension, "since": now, "host": host}, updated_at=utcnow()))
+    if body.extension and host:
+        db.merge(SystemFlag(key=f"xhalt:{p.org_id}:{host}", value={"on": True, "by": p.actor, "since": now}, updated_at=utcnow()))
+    audit(db, p.org_id, p.actor, "user_halt", "user", p.id, None, None, {"dashboard": body.dashboard, "extension": body.extension, "host": host})
+    db.commit()
+    return {**user_halt(db, p), "can_stop_extension": bool(host), "host": host}
+
+
+@router.post("/me/resume")
+def resume_me(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+    cur = user_halt(db, p)
+    db.merge(SystemFlag(key=f"uhalt:{p.id}", value={"dashboard": False, "extension": False, "since": None}, updated_at=utcnow()))
+    if cur.get("extension") and cur.get("host"):
+        db.merge(SystemFlag(key=f"xhalt:{p.org_id}:{cur['host']}", value={"on": False}, updated_at=utcnow()))
+    audit(db, p.org_id, p.actor, "user_resume", "user", p.id, None, None, {})
+    db.commit()
+    return {"dashboard": False, "extension": False, "since": None, "host": cur.get("host")}

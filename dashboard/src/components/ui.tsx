@@ -110,6 +110,19 @@ export function Skeleton({ rows = 3, h = 56, kind = "blocks" }: { rows?: number;
   );
 }
 
+/** Whole-page placeholder shown while a section opens: a header block, KPI tiles, then a chart and rows. */
+export function PageSkeleton() {
+  return (
+    <div className="page" aria-busy="true">
+      <div className="skel" style={{ height: 34, width: "38%" }} />
+      <div className="skel" style={{ height: 14, width: "56%", marginTop: 8 }} />
+      <Skeleton kind="kpis" rows={4} h={96} />
+      <Skeleton kind="chart" rows={1} h={200} />
+      <Skeleton kind="table" rows={4} />
+    </div>
+  );
+}
+
 export function ErrorNote({ message, retry }: { message: string; retry?: () => void }) {
   return (
     <div className="banner" role="alert"><IconWarn /><span>{message}</span>{retry && <Button variant="ghost" className="btn-sm" onClick={retry}>Retry</Button>}</div>

@@ -7,7 +7,7 @@ import { Badge, Banner, Button, Card, Empty, ErrorNote, PageHead, Skeleton } fro
 import { IconCode, IconGithub, IconTarget, IconUpload, IconZip, IconWarn } from "../components/icons";
 import { Upsell } from "./finance/Upsell";
 import { ago, num } from "../services/format";
-import type { Blast, CodeAnalysis, CodeInsights, CodeProject } from "../types";
+import type { AnalysisStep, Blast, CodeAnalysis, CodeInsights, CodeProject } from "../types";
 import { Gauge } from "../components/charts";
 
 const RISK = { low: "green", medium: "amber", high: "red" } as const;
@@ -118,6 +118,7 @@ function Result({ r }: { r: CodeAnalysis }) {
         {r.signals.tokens.length > 0 && <p className="hint" style={{ marginTop: 8 }}>Matched on: {r.signals.tokens.slice(0, 8).join(", ")}{r.signals.routes.length ? ` · routes ${r.signals.routes.join(", ")}` : ""}</p>}
       </Card>
 
+      {r.ai_review && <Card title="Gemini review" icon={<IconCode />} sub={r.ai_review.model}><p className="ai-review">{r.ai_review.text}</p><p className="hint">A model's reading of the static findings. Treat it as a lead to verify, not a diagnosis.</p></Card>}
       <Insights r={r} />
 
       {r.candidates.length === 0 ? <Empty icon={<IconCode />} title="No likely origin found">Nothing in this codebase matches the reported signals. Add detail to the description, or connect the right project.</Empty> : (
@@ -173,6 +174,7 @@ export function AnalyserPage() {
   const [res, setRes] = useState<CodeAnalysis | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pct, setPct] = useState(0);
+  const [steps, setSteps] = useState<AnalysisStep[]>([]);
   const [gh, setGh] = useState({ repo: "", branch: "", token: "", name: "" });
   const file = useRef<HTMLInputElement>(null);
   const list = projects.data?.projects ?? [];
@@ -199,8 +201,19 @@ export function AnalyserPage() {
   }
   async function run() {
     if (!pid) return toast.err("Connect or select a project first.");
-    setBusy("run"); setRes(null);
-    try { setRes(await api.analyseCode(pid, bugId ? { incident_id: bugId } : { description: desc })); projects.reload(); } catch (err) { toast.err((err as Error).message); } finally { setBusy(null); }
+    setBusy("run"); setRes(null); setSteps([]);
+    try {
+      // The Rust engine and the Gemini review run in the background; each stage is shown here the moment it changes.
+      const { job } = await api.startAnalysis(pid, bugId ? { incident_id: bugId } : { description: desc });
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 350));
+        const j = await api.analysisJob(job);
+        setSteps(j.steps);
+        if (j.status === "error") throw new Error(j.error ?? "The analysis failed.");
+        if (j.status === "done" && j.result) { setRes(j.result); break; }
+      }
+      projects.reload();
+    } catch (err) { toast.err((err as Error).message); } finally { setBusy(null); }
   }
   async function remove(p: CodeProject) {
     if (!confirm(`Delete ${p.name} and the stored copy of its source?`)) return;
@@ -257,7 +270,16 @@ export function AnalyserPage() {
         )}
       </Card>
 
-      {busy === "run" && <Skeleton rows={3} h={120} />}
+      {busy === "run" && (
+        <Card title="Live analysis" icon={<IconCode />} sub="Rust engine first, then a Gemini review of the strongest candidates">
+          <ol className="live-steps" aria-live="polite">
+            {(steps.length ? steps : [{ id: "load", label: "Starting…", state: "running", note: "", ms: null }] as AnalysisStep[]).map((st) => (
+              <li key={st.id} className={st.state}><i aria-hidden="true" /><span><b>{st.label}</b>{st.note ? <em>{st.note}</em> : null}</span>{st.ms != null ? <small>{st.ms} ms</small> : null}</li>
+            ))}
+          </ol>
+          <Skeleton rows={2} h={72} />
+        </Card>
+      )}
       {res && <Result r={res} />}
     </div>
   );

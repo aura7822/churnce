@@ -1,6 +1,8 @@
 import { loadSettings, saveSettings } from "../shared/config";
 import { hostOf, monitoringAllowed } from "../shared/consent";
 import { paintLink, readLink } from "../shared/linkview";
+import { initTheme } from "../shared/theme";
+initTheme();
 import { SITE_TYPES, type SiteType } from "../shared/sitetype";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

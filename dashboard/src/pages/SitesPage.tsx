@@ -5,7 +5,7 @@ import { usePoll } from "../hooks/usePoll";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import type { FeedRow, Role, SiteRow } from "../types";
-import { Badge, Banner, Card, Empty, ErrorNote, Led, Modal, PageHead, Segmented, Skeleton, Toggle } from "../components/ui";
+import { Badge, Banner, Card, Empty, ErrorNote, Led, PageHead, Segmented, Skeleton, Toggle } from "../components/ui";
 import { IconBroadcast, IconCookie, IconGlobe, IconLock, IconTerminal, IconUsers, IconUser } from "../components/icons";
 import { SiteActivityChart } from "../components/SiteActivity";
 import { ago, dateTimeOf, num, ROLE_LABEL } from "../services/format";
@@ -14,7 +14,7 @@ import { serverNow } from "../services/api";
 import { useTick } from "../hooks/useTick";
 import { Button } from "../components/ui";
 import { AdminSites, ExtensionLive } from "../components/AdminSites";
-import { IconChart } from "../components/icons";
+import { IconChart, IconCaretDown } from "../components/icons";
 
 export { ROLE_LABEL };
 const ROLE_NOTE: Record<Role, string> = {
@@ -28,6 +28,7 @@ const SCOPE_LABEL: Record<SiteRow["consent"]["scopes"][number], string> = {
   cookies: "Cookies",
   user_data: "User data",
   finance: "Finance",
+  contacts: "Contacts",
 } as const;
 
 export function SiteConsole({ site }: { site: SiteRow }) {
@@ -90,12 +91,12 @@ export function PlanStatus({ s }: { s: SiteRow }) {
   return <div className="plan-line"><Badge>Free plan</Badge><span className="hint">Trial not started</span></div>;
 }
 
-function SiteCard({ s, canManage, onOpen, onChange, selected, onSelect }: { s: SiteRow; canManage: boolean; onOpen: () => void; onChange: (b: { role?: Role; access_enabled?: boolean }) => void; selected: boolean; onSelect: (() => void) | null }) {
+function SiteCard({ s, canManage, open, onOpen, onChange, selected, onSelect }: { s: SiteRow; open: boolean; canManage: boolean; onOpen: () => void; onChange: (b: { role?: Role; access_enabled?: boolean }) => void; selected: boolean; onSelect: (() => void) | null }) {
   const [role, setRole] = useState<Role>(s.role);
   useEffect(() => setRole(s.role), [s.role]);
   return (
-    <article className={`site-card ${s.online ? "online" : ""} ${selected ? "selected" : ""}`}>
-      <button type="button" className="site-open" onClick={onOpen} aria-label={`Open logs and live activity for ${s.host}`}>
+    <article className={`site-card ${s.online ? "online" : ""} ${selected ? "selected" : ""} ${open ? "expanded" : ""}`}>
+      <button type="button" className="site-open" onClick={onOpen} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} logs and live activity for ${s.host}`}>
         <div className="site-head">
           <span className="site-ico"><IconGlobe /></span>
           <div style={{ minWidth: 0 }}>
@@ -114,7 +115,7 @@ function SiteCard({ s, canManage, onOpen, onChange, selected, onSelect }: { s: S
             ? <Badge tone="red" icon={<IconLock />}>No consent recorded</Badge>
             : s.consent.scopes.map((c) => <Badge key={c} tone="green" icon={c === "cookies" ? <IconCookie /> : c === "session" ? <IconBroadcast /> : c === "finance" ? <IconChart /> : <IconUser />}>{SCOPE_LABEL[c]}</Badge>)}
         </div>
-        <div className="site-stats"><span><b>{num(s.event_count)}</b> events</span><span>since {dateTimeOf(s.first_seen)}</span></div>
+        <div className="site-stats"><span><b>{num(s.event_count)}</b> events</span><span>since {dateTimeOf(s.first_seen)}</span><span className="site-drop">{open ? "Hide logs" : "Show logs"}<IconCaretDown /></span></div>
       </button>
       <div className="site-foot">
         <PlanStatus s={s} />
@@ -136,6 +137,7 @@ function SiteCard({ s, canManage, onOpen, onChange, selected, onSelect }: { s: S
           <Toggle checked={s.access_enabled} disabled={!canManage || !s.access_enabled} label={`Dashboard access for ${s.host}`} onChange={(v) => onChange({ access_enabled: v })} />
         </label>
       </div>
+      {open && <div className="site-drawer" role="region" aria-label={`Logs for ${s.host}`}><SiteConsole site={s} /></div>}
     </article>
   );
 }
@@ -149,7 +151,6 @@ export function SitesPage() {
   const [open, setOpen] = useState<string | null>(null);
   const canManage = can("users:manage");
   const list = sites.data?.sites ?? [];
-  const current = list.find((s) => s.id === open) ?? null;
 
   async function change(s: SiteRow, b: { role?: Role; access_enabled?: boolean }) {
     try { await api.patchSite(s.id, b); toast.ok(b.role ? `${s.host} is now ${ROLE_LABEL[b.role]}.` : `Dashboard access ${b.access_enabled ? "enabled" : "revoked"} for ${s.host}.`); sites.reload(); }
@@ -171,10 +172,9 @@ export function SitesPage() {
         <Card><Empty icon={<IconUsers />} title="No sites connected">Authorise a website and grant the consent permissions in the extension settings. It will appear here after its first heartbeat.</Empty></Card>
       ) : (
         <div className="site-grid">
-          {list.map((s) => <SiteCard key={s.id} s={s} canManage={canManage} onOpen={() => setOpen(s.id)} onChange={(b) => void change(s, b)} selected={view.host === s.host} onSelect={canManage ? () => { view.set(view.host === s.host ? null : s.host); toast.ok(view.host === s.host ? "Showing all websites again." : `Every page now shows only ${s.host}.`); } : null} />)}
+          {list.map((s) => <SiteCard key={s.id} s={s} canManage={canManage} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} onChange={(b) => void change(s, b)} selected={view.host === s.host} onSelect={canManage ? () => { view.set(view.host === s.host ? null : s.host); toast.ok(view.host === s.host ? "Showing all websites again." : `Every page now shows only ${s.host}.`); } : null} />)}
         </div>
       )}
-      {current && <Modal wide title={`${current.host} · logs and live activity`} onClose={() => setOpen(null)}><SiteConsole site={current} /></Modal>}
     </div>
   );
 }

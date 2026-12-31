@@ -3,9 +3,9 @@ import { api } from "../services/api";
 import { useResource } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
-import type { Email } from "../types";
+import type { Email, EmailCustomer } from "../types";
 import { Badge, Banner, Button, Card, CopyButton, Empty, ErrorNote, PageHead, PolicyChecks, Skeleton, StateBadge, Toggle } from "../components/ui";
-import { IconCheck, IconClock, IconMail, IconSave, IconSend, IconX } from "../components/icons";
+import { IconCheck, IconClock, IconMail, IconSave, IconSend, IconUser, IconX } from "../components/icons";
 import { ago, dateTimeOf, num } from "../services/format";
 
 const EDITABLE = new Set(["draft", "approved"]);
@@ -64,6 +64,59 @@ function DraftCard({ e, onChanged, canAct }: { e: Email; onChanged: () => void; 
         </>}
       </footer>
     </article>
+  );
+}
+
+/** Everyone the extension (or an operator) has an address for. Pick specific customers or send to all; policy is re-checked per message by the backend. */
+function Recipients({ canAct, onSent }: { canAct: boolean; onSent: () => void }) {
+  const toast = useToast();
+  const res = useResource(api.emailCustomers, ["emails"]);
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const rows: EmailCustomer[] = res.data?.customers ?? [];
+  const withDraft = rows.filter((c) => c.drafts.length > 0);
+  const toggle = (id: string) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  async function send(all: boolean) {
+    setBusy(all ? "all" : "sel");
+    try {
+      const r = await api.sendBatch(all ? [] : [...pick], all);
+      toast.ok(`Sent ${r.sent}, simulated ${r.simulated}, blocked ${r.blocked}${r.failed ? `, failed ${r.failed}` : ""}.`);
+      setPick(new Set()); res.reload(); onSent();
+    } catch (e) { toast.err((e as Error).message); } finally { setBusy(null); }
+  }
+  async function consent(c: EmailCustomer, v: "opt_in" | "opt_out") {
+    try { await api.patchCustomer(c.id, { consent: v }); res.reload(); } catch (e) { toast.err((e as Error).message); }
+  }
+  return (
+    <Card title="Recipients" icon={<IconUser />} sub="Addresses pulled by the extension (needs the contacts consent) and customers on file. Drafts from the RAG pipeline land here automatically.">
+      {res.error && <ErrorNote message={res.error} retry={res.reload} />}
+      {!res.data ? <Skeleton kind="table" rows={4} /> : rows.length === 0 ? <Empty icon={<IconUser />} title="No addresses yet">When the extension is allowed to read customer emails (the “contacts” consent) and the website exposes them, they appear here.</Empty> : (
+        <>
+          <div className="row" style={{ gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+            <span className="hint">{pick.size} selected · {withDraft.length} with a draft waiting</span><span className="spacer" />
+            {canAct ? <>
+              <Button variant="neu" disabled={pick.size === 0} busy={busy === "sel"} icon={<IconSend />} onClick={() => void send(false)}>Send to selected</Button>
+              <Button variant="clay" disabled={withDraft.length === 0} busy={busy === "all"} icon={<IconSend />} onClick={() => void send(true)}>Send to all</Button>
+            </> : <span className="hint">View only: your role cannot send emails.</span>}
+          </div>
+          <div className="table-wrap" style={{ maxHeight: 340 }}>
+            <table className="t">
+              <thead><tr>{canAct && <th style={{ width: 34 }}><input type="checkbox" aria-label="Select all with drafts" checked={withDraft.length > 0 && withDraft.every((c) => pick.has(c.id))} onChange={(e) => setPick(e.target.checked ? new Set(withDraft.map((c) => c.id)) : new Set())} /></th>}<th>Customer</th><th>Address</th><th>Consent</th><th>Draft</th></tr></thead>
+              <tbody>{rows.map((c) => (
+                <tr key={c.id}>
+                  {canAct && <td><input type="checkbox" aria-label={`Select ${c.ref}`} disabled={c.drafts.length === 0} checked={pick.has(c.id)} onChange={() => toggle(c.id)} /></td>}
+                  <td><span className="chip-address">{c.ref}</span></td>
+                  <td className="mono">{c.email ?? "–"}</td>
+                  <td>{c.suppressed ? <Badge tone="red">Suppressed</Badge> : c.consent === "opt_in" ? <Badge tone="green">Opted in</Badge> : c.consent === "opt_out" ? <Badge tone="red">Opted out</Badge> : <Badge tone="amber">Unknown</Badge>}
+                    {canAct && c.consent !== "opt_in" && !c.suppressed && <button type="button" className="mini-go" style={{ marginLeft: 8 }} onClick={() => void consent(c, "opt_in")}>Mark opted in</button>}</td>
+                  <td>{c.drafts.length ? <Badge tone="blue">{c.drafts.length} waiting</Badge> : <span className="hint">none</span>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -137,6 +190,8 @@ export function EmailsPage() {
           )}
         </Card>
       </div>
+
+      <Recipients canAct={canAct} onSent={reloadAll} />
 
       <Card title="Drafts" icon={<IconMail />} sub="Edit the wording, then approve or send. Nothing is sent to a customer who opted out, is suppressed, or was contacted recently.">
         {list.error && <ErrorNote message={list.error} retry={list.reload} />}

@@ -3,8 +3,8 @@ import { api } from "../services/api";
 import { useResource } from "../hooks/useLive";
 import { SiteConsole } from "./SitesPage";
 import type { LogLine, LogsResponse, SiteRow } from "../types";
-import { Badge, Button, Card, Empty, ErrorNote, Led, Modal, PageHead, Segmented, Skeleton } from "../components/ui";
-import { IconDb, IconHeart, IconPause, IconPlay, IconRefresh, IconTerminal, IconTrash, IconWarn, IconCpu, IconPlug, IconClock, IconGlobe, IconBroadcast } from "../components/icons";
+import { Badge, Button, Card, Empty, ErrorNote, Led, PageHead, Segmented, Skeleton } from "../components/ui";
+import { IconDb, IconHeart, IconPause, IconPlay, IconRefresh, IconTerminal, IconTrash, IconWarn, IconCpu, IconPlug, IconClock, IconGlobe, IconBroadcast, IconCaretDown } from "../components/icons";
 
 type Level = "INFO" | "WARNING" | "ERROR";
 const MAX_LINES = 1500;
@@ -39,17 +39,18 @@ function SiteLogs() {
         <ul className="site-rows">
           {list.map((s) => (
             <li key={s.id}>
-              <button type="button" className="site-row" onClick={() => setOpen(s)} aria-label={`Open logs and live activity for ${s.host}`}>
+              <button type="button" className="site-row" onClick={() => setOpen(open?.id === s.id ? null : s)} aria-expanded={open?.id === s.id} aria-label={`${open?.id === s.id ? "Hide" : "Show"} logs and live activity for ${s.host}`}>
                 <Led kind={s.online ? "on" : ""} pulse={s.online} />
                 <b>{s.host}</b>
                 <span className="hint">{s.online ? "live now" : "offline"} · {s.event_count} events</span>
                 <Badge tone={s.monitoring ? "green" : ""} icon={<IconBroadcast />}>{s.monitoring ? "monitoring" : "paused"}</Badge>
+                <IconCaretDown className={`site-caret ${open?.id === s.id ? "up" : ""}`} />
               </button>
+              {open?.id === s.id && <div className="site-drawer" role="region" aria-label={`Logs for ${s.host}`}><SiteConsole site={s} /></div>}
             </li>
           ))}
         </ul>
       )}
-      {open && <Modal wide title={`${open.host} · logs and live activity`} onClose={() => setOpen(null)}><SiteConsole site={open} /></Modal>}
     </Card>
   );
 }

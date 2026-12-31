@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
+import uuid
 from collections import Counter
 import re
 import zlib
@@ -30,7 +33,7 @@ _GH = re.compile(r"^(?:https?://github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-
 
 def _gate(db: Session, p: Principal) -> None:
     """Website-ID sessions need Pro or a running 72-hour trial for their website. Administrators have full access."""
-    if p.scoped and not p.viewing and not plans.is_premium(db, p.org_id, p.site_host):
+    if p.scoped and not p.viewing:  # a website session follows its own plan: Ruby, Gold or the trial it started
         from .siteops import entitlements
         if not entitlements(db, p)["features"]["analyser"]:
             raise HTTPException(402, "The codebase analyser is part of the Ruby plan. Open Pro features to subscribe.")
@@ -197,3 +200,100 @@ def analyse(pid: str, body: AnalyseIn, p: Principal = Depends(require(*WRITE)), 
     out["bug"] = {"title": bug["title"], "severity": bug.get("severity"), "signal": bug.get("signal"), "incident_id": body.incident_id}
     out["project"] = _ser(row)
     return out
+
+
+# ───────────────────────── live analysis: Rust engine, then a Gemini review, reported step by step ─────────────────────────
+_JOBS: dict[str, dict[str, Any]] = {}
+_JOBS_LOCK = threading.Lock()
+_STEPS = [("load", "Reading the stored source"), ("rust", "Rust engine: indexing, dependency graph, blast radius"), ("gemini", "Gemini review of the top candidates"), ("done", "Preparing the report")]
+
+
+def _mark(job: dict[str, Any], step: str, state: str, note: str = "", t0: float | None = None) -> None:
+    with _JOBS_LOCK:
+        for st in job["steps"]:
+            if st["id"] == step:
+                st["state"], st["note"] = state, note
+                if t0 is not None:
+                    st["ms"] = round((time.perf_counter() - t0) * 1000)
+
+
+def _gemini_review(bug: dict[str, Any], out: dict[str, Any]) -> tuple[str, str] | None:
+    """A short reasoned reading of the static findings from the configured Gemini model. Returns None when no hosted model is configured."""
+    from .llm import service as llm
+
+    if not llm.hosted_enabled():
+        return None
+    cands = []
+    for c in (out.get("candidates") or [])[:3]:
+        snip = "\n".join(f"{m.get('line')}: {m.get('text')}" for m in (c.get("matches") or [])[:6])
+        cands.append(f"- {c.get('path')} (confidence {c.get('confidence')}%; blast radius {c.get('blast', {}).get('affected', 0)} files, {c.get('blast', {}).get('risk')} risk)\n  reasons: {'; '.join(c.get('reasons') or [])[:300]}\n{snip[:900]}")
+    prompt = (f"Reported bug: {bug.get('title')}\nSignal: {bug.get('signal')}\nFacts: {'; '.join(bug.get('facts') or [])[:500]}\n\nStatic analysis candidates:\n" + "\n".join(cands) +
+              "\n\nIn at most 140 words, in plain technical language: (1) the most likely root cause, (2) the smallest safe fix, (3) one regression test to add. Do not invent files that are not listed.")
+    text, model = llm._generate("You are a senior software engineer reviewing static-analysis output. Be precise and concise. Never claim certainty.", prompt)
+    return text.strip()[:1500], model
+
+
+def _run_job(job: dict[str, Any], files: dict[str, str], bug: dict[str, Any]) -> None:
+    try:
+        t = time.perf_counter()
+        _mark(job, "load", "done", f"{len(files)} files", t)
+        t = time.perf_counter(); _mark(job, "rust", "running")
+        out = rust_engine.analyse(files, bug)
+        engine = "rust"
+        if out is None:
+            out = ca.analyse(files, bug)
+            engine = "python"
+        out.setdefault("engine", engine)
+        _mark(job, "rust", "done", f"{engine} engine", t)
+        t = time.perf_counter(); _mark(job, "gemini", "running")
+        try:
+            rv = _gemini_review(bug, out)
+            if rv:
+                out["ai_review"] = {"text": rv[0], "model": rv[1]}
+                _mark(job, "gemini", "done", rv[1], t)
+            else:
+                _mark(job, "gemini", "skipped", "No Gemini key configured (set LLM_PROVIDER=gemini and GEMINI_API_KEY)", t)
+        except Exception as exc:  # noqa: BLE001 - the static report is still valid without the review
+            _mark(job, "gemini", "skipped", f"Gemini unavailable: {str(exc)[:120]}", t)
+        _mark(job, "done", "done")
+        with _JOBS_LOCK:
+            job["result"], job["status"] = out, "done"
+    except Exception as exc:  # noqa: BLE001
+        with _JOBS_LOCK:
+            job["status"], job["error"] = "error", str(exc)[:200]
+
+
+@router.post("/projects/{pid}/analyse/start", status_code=202)
+def analyse_start(pid: str, body: AnalyseIn, p: Principal = Depends(require(*WRITE)), db: Session = Depends(get_db)):
+    """Starts the analysis in the background and returns a job to poll, so the page shows each stage as it happens."""
+    _gate(db, p)
+    row = _mine(db, p, pid)
+    bug = _bug_from(db, p, body)
+    try:
+        files = json.loads(zlib.decompress(row.blob).decode())
+    except (zlib.error, ValueError) as exc:
+        raise HTTPException(500, "The stored source could not be read. Delete and re-add the project.") from exc
+    row.analysed_at = utcnow()
+    audit(db, p.org_id, p.actor, "code_analysed", "code_project", row.id, None, body.incident_id or "description")
+    db.commit()
+    job = {"id": uuid.uuid4().hex[:16], "org_id": p.org_id, "user": p.id, "status": "running", "created": time.time(), "result": None, "error": None,
+           "steps": [{"id": i, "label": label, "state": "pending", "note": "", "ms": None} for i, label in _STEPS],
+           "meta": {"bug": {"title": bug["title"], "severity": bug.get("severity"), "signal": bug.get("signal"), "incident_id": body.incident_id}, "project": _ser(row)}}
+    with _JOBS_LOCK:
+        for k in [k for k, j in _JOBS.items() if time.time() - j["created"] > 900]:
+            _JOBS.pop(k, None)
+        _JOBS[job["id"]] = job
+    threading.Thread(target=_run_job, args=(job, files, bug), name="churnce-analyser", daemon=True).start()
+    return {"job": job["id"]}
+
+
+@router.get("/jobs/{job_id}")
+def analyse_job(job_id: str, p: Principal = Depends(require("read"))):
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if not job or job["org_id"] != p.org_id or job["user"] != p.id:
+            raise HTTPException(404, "Analysis not found")
+        out = None
+        if job["status"] == "done" and job["result"] is not None:
+            out = {**job["result"], **job["meta"]}
+        return {"status": job["status"], "error": job["error"], "steps": [dict(s) for s in job["steps"]], "result": out}

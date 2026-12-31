@@ -217,6 +217,19 @@ async function flushTxns(): Promise<void> {
   }
 }
 
+// ── Contacts: an email the page itself exposes, sent only with the separate `contacts` consent ──
+const seenContacts = new Set<string>();
+async function sendContact(host: string, ref: string, email: string, source: string): Promise<void> {
+  const s = await loadSettings();
+  if (!s.monitoring || !s.ingestKey || !monitoringAllowed(s.consent) || !s.consent?.scopes.includes("contacts") || (await halted())) return;
+  const key = `${ref}|${email}`;
+  if (seenContacts.has(key) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return;
+  seenContacts.add(key);
+  try {
+    await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/contacts/ingest`, { method: "POST", headers: { "Content-Type": "application/json", "X-Churnce-Key": s.ingestKey }, body: JSON.stringify({ site_host: host.split(":")[0], session_ref: ref, email, source }) });
+  } catch { seenContacts.delete(key); }
+}
+
 // ── Enrolment, credentials, link state and ping ────────────────────────────────
 const LINK = "link";
 export interface Link { connected: boolean; killed: boolean; suspended: boolean; rtt_ms: number | null; last_beat: string | null; error: string | null; site_type?: string }
@@ -255,7 +268,7 @@ async function credentials(origin: string, role: string, name: string, owner: st
   if (!host) return { ok: false, error: "That is not a valid website address." };
   if (!name.trim() || !owner.trim()) return { ok: false, error: "Enter the website name and the owner name." };
   const r = await api<{ website_id: string; password: string; role: string; name: string }>(s, "/sites/credentials", { site_host: host, role, name: name.trim(), owner_name: owner.trim(), agreed: !!s.consent });
-  if (!r.ok) return { ok: false, error: r.status === 409 ? "This website already has a login for that role. Each role can be created only once per website." : r.error };
+  if (!r.ok) return { ok: false, error: r.status === 409 ? "This website already has a login for that role. Change the role to one that is not yet created." : r.error };
   const ids = ((await chrome.storage.local.get("siteIds")).siteIds as Record<string, unknown> | undefined) ?? {};
   ids[origin] = { website_id: r.data!.website_id, name: r.data!.name ?? name, owner_name: owner, role }; // ids are not secret; the password never touches storage
   await chrome.storage.local.set({ siteIds: ids });
@@ -311,6 +324,7 @@ chrome.runtime.onMessage.addListener((msg: { kind: string; origin?: string }, _s
   if (msg.kind === "site:enrol") { const m = msg as unknown as { origin: string; siteType: string; title: string }; void enrol(m.origin, m.siteType, m.title).then(reply).catch(fail); return true; }
   if (msg.kind === "site:credentials") { const m = msg as unknown as { origin: string; role: string; name: string; owner: string }; void credentials(m.origin, m.role, m.name, m.owner).then(reply).catch(fail); return true; }
   if (msg.kind === "site:ping") { void ping(msg.origin).then(reply).catch(fail); return true; }
+  if (msg.kind === "contact") { const m = msg as unknown as { host: string; ref: string; email: string; source: string }; void sendContact(m.host, m.ref, m.email, m.source); return false; }
   if (msg.kind === "txn") { const m = msg as unknown as { host: string; txn: OutTxn }; void enqueueTxn(m.host, m.txn); return false; }
   if (msg.kind === "site:heartbeat") { void heartbeat().then(() => reply({ ok: true })); return true; }
   if (msg.kind === "event") { void enqueue((msg as unknown as { event: OutEvent }).event); return false; }

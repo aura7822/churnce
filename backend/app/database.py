@@ -161,6 +161,7 @@ ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("chunks", "paused_at", "TIMESTAMP NULL"),
     ("monitoring_configs", "queue_paused", "BOOLEAN DEFAULT FALSE"),
     ("chunks", "waiting", "BOOLEAN DEFAULT FALSE"),
+    ("chunks", "armed", "BOOLEAN DEFAULT TRUE"),
     ("monitoring_configs", "scheduler", "VARCHAR(20) DEFAULT 'fcfs'"),
     ("monitoring_configs", "queue_slots", "INTEGER DEFAULT 5"),
 ]

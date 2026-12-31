@@ -267,6 +267,8 @@ def rebalance(db: Session, org_id: str) -> None:
         elif c.waiting:
             c.waiting, c.hold_until = False, None
             c.review_deadline = now + timedelta(seconds=st["review_seconds"])
+            if not c.armed and c.paused_at is None:
+                c.paused_at = now  # nobody has opened the page yet: promoted chunks stay frozen too
         if st["paused"] and c.id not in wait_ids and c.review_mode == "auto" and c.review_deadline is not None and c.paused_at is None:
             c.paused_at = now  # new chunks join a paused queue frozen
 
@@ -324,6 +326,26 @@ def bulk_timer(db: Session, org_id: str, actor: str, seconds: int, mode: str = "
     return n
 
 
+def arm_chunks(db: Session, org_id: str) -> int:
+    """A person has opened the Chunks page: start the countdown of every chunk reported since they last looked.
+    A chunk that is also under a global hold stays frozen until that hold is released."""
+    st = queue_settings(db, org_id)
+    now = utcnow()
+    n = 0
+    for c in pending_rows(db, org_id):
+        if c.armed:
+            continue
+        c.armed = True
+        if c.paused_at is not None and not st["paused"]:
+            if c.review_deadline is not None:
+                c.review_deadline = now + (c.review_deadline - c.paused_at)  # exactly the time it had left when frozen
+            c.paused_at = None
+        n += 1
+    if n:
+        notify(db, org_id, {"type": "pipeline_stage_changed", "armed": n})
+    return n
+
+
 def pause_all(db: Session, org_id: str, actor: str) -> int:
     """Global hold: freeze every running countdown. The setting persists, so chunks that arrive or are promoted later are frozen too."""
     cfg = _cfg(db, org_id)
@@ -349,7 +371,7 @@ def resume_all(db: Session, org_id: str, actor: str) -> int:
     now = utcnow()
     n = 0
     for c in pending_rows(db, org_id):
-        if c.paused_at is not None:
+        if c.paused_at is not None and c.armed:
             if c.review_deadline is not None:
                 c.review_deadline = c.review_deadline + (now - c.paused_at)
             c.paused_at = None

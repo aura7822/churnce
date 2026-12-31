@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useSubTab } from "../hooks/useSubTab";
 import { api } from "../services/api";
-import { useResource, useServerNow } from "../hooks/useLive";
+import { useLiveMessages, useResource, useServerNow } from "../hooks/useLive";
 import { useAuth } from "../hooks/useAuth";
 import { ringBell, unlockBell } from "../hooks/useBell";
 import { useToast } from "../hooks/useToast";
@@ -10,6 +11,7 @@ import { IconBell, IconBooks, IconCheck, IconMail, IconChevrons, IconChunks, Ico
 import { ago, ms, remainingSeconds, titleCase } from "../services/format";
 
 type Filter = "pending" | "all" | "indexed" | "closed";
+const CHUNK_TABS = ["pending", "all", "indexed", "closed"] as const;
 type Tier = 0 | 1 | 2 | 3;
 const TIER_LABEL: Record<Tier, string> = { 0: "Flagged", 1: "High", 2: "Medium", 3: "Low" };
 
@@ -306,11 +308,14 @@ function RagWindow({ feed, incoming, intakeRef, catching, arrived, reloadFeed }:
 
 export function ChunksPage() {
   const now = useServerNow(500);
-  const [filter, setFilter] = useState<Filter>("pending");
+  const [filter, setFilter] = useSubTab<Filter>("chunks", CHUNK_TABS, "pending");
   const pending = useResource(api.pendingChunks, ["chunks"]);
   const all = useResource(() => api.chunks(undefined, 100), ["chunks"]);
   const { me } = useAuth();
   const scoped = !!me?.scope;
+  // Countdowns only run while someone has the Chunks page open: arm on arrival and whenever a new chunk is reported meanwhile.
+  useEffect(() => { api.armChunks().then(() => pending.reload()).catch(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveMessages((m) => { if (m.type === "chunk_created") api.armChunks().catch(() => undefined); });
   const cfg = useResource(() => (scoped ? Promise.resolve(null) : api.config()), ["config"]);
   const queue = pending.data?.queue;
   const total = queue?.review_seconds ?? (cfg.data as { review_seconds?: number } | null)?.review_seconds ?? 30;

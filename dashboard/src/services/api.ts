@@ -3,7 +3,7 @@ import { siteView } from "./siteView";
 import type {
   LogsResponse,
   Action, AuditRow, Chunk, QueueInfo, Collection, Config, Customer, Email, EventRow, Incident, IncidentDetail, LoginResult, Me,
-  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, Entitlements, SystemState, AdminSites, ExtensionStatus, PingResult, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
+  Metrics, Outcome, SitesResponse, SiteRow, SiteFeed, SitesSeries, Timeseries, DocFeedbackResponse, DocRevision, PlanInfo, PlanAccess, CaptureStatus, LiquiditySuite, SweepRule, SweepProposal, SweepLogRow, AnalystSummary, AnalystTurn, Entitlements, AnalysisJob, MyHalt, PlanEditor, EmailCustomer, SystemState, AdminSites, ExtensionStatus, PingResult, EmailsSummary, FinanceSummary, FinTxn, Role, Resolution, ResolutionSource, Retrieval, RetrievalSummary, Scenario, UserRow,
 } from "../types";
 
 const BASE = (import.meta.env?.VITE_API_URL ?? "https://churnce.onrender.com").replace(/\/$/, "");
@@ -80,6 +80,15 @@ export const api = {
   me: () => get<Me>("/me"),
   entitlements: () => get<Entitlements>("/me/entitlements"),
   subscribePlan: (plan: "ruby" | "gold", period: "month" | "half" | "year") => post<{ ok: boolean; entitlements: Entitlements; price_kes: number; note: string }>("/plans/subscribe", { plan, period }),
+  armChunks: () => post<{ armed: number }>("/chunks/arm"),
+  myHalt: () => get<MyHalt>("/me/halt"),
+  haltMe: (dashboard: boolean, extension: boolean) => post<MyHalt>("/me/halt", { dashboard, extension }),
+  resumeMe: () => post<MyHalt>("/me/resume"),
+  startTrial: () => post<{ ok: boolean; entitlements: Entitlements; note: string }>("/plans/start-trial"),
+  planEditor: () => get<PlanEditor>("/admin/plans"),
+  savePlans: (b: { prices?: Record<string, Record<string, number>>; list_monthly?: Record<string, number>; free_days?: number }) => put<PlanEditor>("/admin/plans", b),
+  emailCustomers: () => get<{ customers: EmailCustomer[]; can_send: boolean }>("/emails/customers"),
+  sendBatch: (customer_ids: string[], all = false) => post<{ sent: number; simulated: number; blocked: number; failed: number; remaining: number }>("/emails/send-batch", { customer_ids, all }),
   systemState: () => get<SystemState>("/system/state"),
   killSystem: () => post<SystemState>("/system/kill"),
   restoreSystem: () => post<SystemState>("/system/restore"),
@@ -155,6 +164,8 @@ export const api = {
   reportedBugs: () => get<{ bugs: ReportedBug[] }>("/analyser/bugs"),
   addGithub: (b: { repo: string; branch?: string; token?: string; name?: string; site_host?: string | null }) => post<CodeProject>("/analyser/projects/github", b),
   deleteCodeProject: (id: string) => request<{ ok: boolean }>("DELETE", `/analyser/projects/${id}`),
+  startAnalysis: (id: string, b: { incident_id?: string | null; description?: string }) => post<{ job: string }>(`/analyser/projects/${id}/analyse/start`, b),
+  analysisJob: (job: string) => get<AnalysisJob>(`/analyser/jobs/${job}`),
   analyseCode: (id: string, b: { incident_id?: string | null; description?: string }) => post<CodeAnalysis>(`/analyser/projects/${id}/analyse`, b),
   /** Zip upload with real progress (fetch cannot report upload progress). Sends the raw file as the request body. */
   uploadCodeZip: (file: File, name: string, onProgress: (pct: number) => void, site_host?: string | null) => new Promise<CodeProject>((resolve, reject) => {

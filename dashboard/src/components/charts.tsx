@@ -136,7 +136,7 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
   const [hover, setHover] = useState<number | null>(null);
   const [off, setOff] = useState<Set<string>>(new Set());
   const uid = useId().replace(/:/g, "");
-  const W = 640, H = height, L = 46, R = series.length <= 4 ? 96 : 14, T = 14, B = 26;
+  const W = 640, H = height, L = 46, R = series.length <= 4 ? 118 : 14, T = 14, B = 26;
   const n = labels.length;
   const shown = series.filter((s) => !off.has(s.name));
   const nums = (a: (number | null)[]) => a.filter((v): v is number => v !== null);
@@ -149,6 +149,15 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
   const xt = n > 1 ? [0, Math.floor(n / 4), Math.floor(n / 2), Math.floor((3 * n) / 4), n - 1] : [0];
   const path = (v: (number | null)[]) => { const segs: [number, number][][] = [[]]; v.forEach((q, i) => { if (q === null) { if (segs[segs.length - 1].length) segs.push([]); return; } segs[segs.length - 1].push([x(i), y(q)]); }); return segs.filter((g) => g.length).map(curve).join(" "); };
   const bandPath = (b: Band) => { const ix = b.hi.map((_, i) => i).filter((i) => b.hi[i] !== null && b.lo[i] !== null); if (ix.length < 2) return ""; return `${ix.map((i, k) => `${k ? "L" : "M"}${x(i).toFixed(1)} ${y(b.hi[i] as number).toFixed(1)}`).join(" ")} ${[...ix].reverse().map((i) => `L${x(i).toFixed(1)} ${y(b.lo[i] as number).toFixed(1)}`).join(" ")} Z`; };
+  // End labels are dodged vertically so flat/overlapping lines never stack their names; a short arrow leads from each line end to its label.
+  const labelY = (() => {
+    const m = new Map<string, number>();
+    if (series.length > 4) return m;
+    const ends = shown.map((s) => ({ name: s.name, y: lastIdx(s.values) >= 0 ? y(s.values[lastIdx(s.values)] ?? 0) : -1 })).filter((e) => e.y >= 0).sort((a, b) => a.y - b.y);
+    let prev = -Infinity;
+    for (const e of ends) { const ly = Math.max(e.y, prev + 13); m.set(e.name, ly); prev = ly; }
+    return m;
+  })();
   const toggle = (name: string) => setOff((o) => { const nx = new Set(o); nx.has(name) ? nx.delete(name) : nx.add(name); return nx; });
 
   function move(e: React.PointerEvent<SVGSVGElement>) {
@@ -177,7 +186,10 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
               {(area || shown.length <= 2) && !s.values.includes(null) && <path d={`${path(s.values)} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z`} fill={`url(#${uid}g${i})`} />}
               <path className="glow-line draw" pathLength={1} d={path(s.values)} fill="none" stroke={color(s, i)} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
               {live && lastIdx(s.values) >= 0 && <circle cx={x(lastIdx(s.values))} cy={y(s.values[lastIdx(s.values)] ?? 0)} r="4" fill={color(s, i)} stroke="var(--surface)" strokeWidth="2"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite" /></circle>}
-              {series.length <= 4 && lastIdx(s.values) >= 0 && <text className="end-label" x={x(lastIdx(s.values)) + 8} y={y(s.values[lastIdx(s.values)] ?? 0) + 4}>{s.name.length > 14 ? `${s.name.slice(0, 13)}…` : s.name}</text>}
+              {series.length <= 4 && lastIdx(s.values) >= 0 && (() => {
+                const ex = x(lastIdx(s.values)), ey = y(s.values[lastIdx(s.values)] ?? 0), ly = labelY.get(s.name) ?? ey;
+                return <g className="end-arrow"><path d={`M${ex + 7} ${ey} L${ex + 15} ${ly} `} stroke={color(s, i)} strokeWidth="1.4" fill="none" /><path d={`M${ex + 15} ${ly - 3.5} L${ex + 21} ${ly} L${ex + 15} ${ly + 3.5} Z`} fill={color(s, i)} /><text className="end-label" x={ex + 24} y={ly + 4} fill={color(s, i)}>{s.name.length > 12 ? `${s.name.slice(0, 11)}…` : s.name}</text></g>;
+              })()}
             </g>
           ))}
           {hover !== null && (
@@ -194,7 +206,7 @@ export function TimeChart({ labels, series, band, area = false, label, height = 
           </div>
         )}
       </div>
-      <details><summary>Data table</summary>
+      <details open><summary>Data table</summary>
         <div className="table-scroll"><table><thead><tr><th>Time</th>{series.map((s) => <th key={s.name}>{s.name}</th>)}</tr></thead>
           <tbody>{labels.map((l, i) => i % Math.max(1, Math.floor(n / 24)) === 0 && <tr key={l}><td>{fmtX(l)}</td>{series.map((s) => <td key={s.name}>{s.values[i] ?? "–"}</td>)}</tr>)}</tbody></table></div>
       </details>

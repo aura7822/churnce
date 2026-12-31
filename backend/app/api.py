@@ -97,7 +97,7 @@ def ser_chunk(c: Chunk) -> dict[str, Any]:
         "validation_errors": c.validation_errors, "created_at": iso(c.created_at), "updated_at": iso(c.updated_at),
         "approved_by": c.approved_by, "edited_by": c.edited_by, "indexed_at": iso(c.indexed_at),
         "edited": c.summary != c.original_summary, "simulated": c.simulated,
-        "waiting": bool(c.waiting), "pinned": c.manual_rank is not None,
+        "armed": bool(c.armed), "waiting": bool(c.waiting), "pinned": c.manual_rank is not None,
     }
 
 
@@ -378,6 +378,14 @@ def bulk_chunk_timers(body: BulkTimerBody, p: Principal = Depends(require_unscop
     n = chunk_pipeline.bulk_timer(db, p.org_id, p.actor, body.seconds, body.mode, body.ids)
     db.commit()
     return {"updated": n}
+
+
+@router.post("/chunks/arm")
+def arm_chunks(p: Principal = Depends(require("chunks:review")), db: Session = Depends(get_db)):
+    """Called when someone opens the Chunks page: chunks reported while nobody was looking start their countdown now."""
+    n = chunk_pipeline.arm_chunks(db, p.org_id)
+    db.commit()
+    return {"armed": n}
 
 
 @router.post("/chunks/pause")
@@ -856,7 +864,7 @@ def list_customers(p: Principal = Depends(require("read")), db: Session = Depend
     if p.scoped:
         q = q.where(Customer.id.in_(scp.customer_ids(db, p) or {"-"}))
     rows = db.scalars(q.order_by(Customer.ref).limit(500)).all()
-    full = p.role in ("administrator", "website_owner")
+    full = p.can("emails:approve")
     return {"customers": [{"id": c.id, "ref": c.ref, "email": c.email if full else mask_email(c.email), "consent": c.consent, "suppressed": c.suppressed, "last_contacted_at": iso(c.last_contacted_at)} for c in rows]}
 
 

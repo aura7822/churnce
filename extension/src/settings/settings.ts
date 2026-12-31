@@ -1,6 +1,8 @@
 import { loadSettings, normalizeOrigin, saveSettings } from "../shared/config";
 import { hostOf, REQUIRED_SCOPES, type Consent } from "../shared/consent";
 import { paintLink, readLink } from "../shared/linkview";
+import { initTheme } from "../shared/theme";
+initTheme();
 import { SITE_TYPES, type SiteType } from "../shared/sitetype";
 import { DATA_CONSENT, TERMS, TERMS_VERSION, type Clause } from "../shared/terms";
 
@@ -99,7 +101,7 @@ $("tabT").addEventListener("click", () => tabs("T")); $("tabD").addEventListener
 $("agree").addEventListener("change", () => { $<HTMLButtonElement>("n2").disabled = !$<HTMLInputElement>("agree").checked; });
 $("b2").addEventListener("click", () => go(1));
 $("n2").addEventListener("click", async () => {
-  const consent: Consent = { scopes: [...REQUIRED_SCOPES, "finance"], acceptedAt: new Date().toISOString(), extensionVersion: chrome.runtime.getManifest().version };
+  const consent: Consent = { scopes: [...REQUIRED_SCOPES, "finance", "contacts"], acceptedAt: new Date().toISOString(), extensionVersion: chrome.runtime.getManifest().version };
   await saveSettings({ consent });
   go(3);
 });

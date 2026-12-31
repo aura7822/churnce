@@ -1,3 +1,4 @@
+import { useSubTab } from "../hooks/useSubTab";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import DOMPurify from "dompurify";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -208,7 +209,7 @@ function saveFile(name: string, html: string) {
 }
 
 export function DocsPage() {
-  const [tab, setTab] = useState<Tab>("guide");
+  const [tab, setTab] = useSubTab<Tab>("docs", DOC_ORDER, "guide");
   const { can } = useAuth();
   const toast = useToast();
   const manage = can("docs:manage");

@@ -9,6 +9,7 @@ import "./styles/workspace.css";
 import "./styles/theme.css";
 import "./styles/web3x.css";
 import "./styles/palette.css";
+import "./styles/realworld.css";
 import { App } from "./App";
 import { AuthProvider } from "./hooks/useAuth";
 import { ToastProvider } from "./hooks/useToast";
