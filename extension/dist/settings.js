@@ -1,6 +1,6 @@
 // src/shared/config.ts
-var BUILD_KEY = true ? "chn_live_emlMvYxB219VwW0nOcPG3Jb1Z1gbp_Cm" : "";
-var BUILD_BACKEND = "" ? "" : "https://churnce.onrender.com";
+var BUILD_KEY = true ? "chn_live_eJ-VX9evSi_QgkQY_an-LFhJIAQX3nor" : "";
+var BUILD_BACKEND = "https://churnce.onrender.com" ? "https://churnce.onrender.com" : "https://churnce.onrender.com";
 var BUILD_DASH = "" ? "" : "https://churnce.vercel.app/";
 var DEFAULTS = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
 async function loadSettings() {
@@ -59,6 +59,47 @@ function paintLink(l, ids) {
   if (dt) dt.textContent = d.detail;
 }
 
+// src/shared/theme.ts
+var KEY = "churnce.ext.theme";
+var read = () => {
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === "light" || v === "dark") return v;
+  } catch {
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+var apply = (m) => {
+  document.documentElement.dataset.theme = m;
+  document.documentElement.style.colorScheme = m;
+};
+function initTheme() {
+  apply(read());
+  const host = document.querySelector(".topbar .row") ?? document.querySelector(".topbar");
+  if (!host || host.querySelector("#themeBtn")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "themeBtn";
+  b.className = "secondary icon";
+  b.setAttribute("aria-label", "Switch colour mode");
+  const paint2 = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    b.innerHTML = dark ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  };
+  b.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    apply(next);
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+    }
+    paint2();
+  });
+  host.appendChild(b);
+  paint2();
+}
+
 // src/shared/sitetype.ts
 var SITE_TYPES = {
   commercial: "Commercial / e-commerce",
@@ -89,6 +130,7 @@ var TERMS = [
 ];
 var DATA_CONSENT = [
   { h: "What is collected", p: "A random per-visit session id; page routes; element categories; timings, load and layout performance; device class and viewport; connection type; referrer category; counts of scripts that failed; scroll depth and time on page; commerce signals such as prices, currency, cart size and which payment methods are offered." },
+  { h: "Customer emails (contacts)", p: "If you tick this optional box, the extension reports an email address only when your own page exposes it (a data-churnce-email element, a churnce:customer-email meta tag or a mailto link in an account area). Nothing typed into a form is read. An address on its own never allows an email to be sent: the customer must have opted in." },
   { h: "Transactions (finance)", p: "When a page confirms or fails a payment, the extension may report the type, status, amount, currency, payment-method category and failure reason, with the site's own opaque reference, to power the liquidity and finance views." },
   { h: "What is never collected", p: "Keystrokes, form values, passwords, card or account numbers, payer names, emails, addresses, cookie names or values, page text, or any other personal or sensitive information. This is enforced in the extension before anything leaves the browser." },
   { h: "Your visitors", p: "You confirm that visitors are informed about this monitoring wherever the law requires (for example in your privacy notice). Data is anonymous usage data and is not sold." },
@@ -96,6 +138,7 @@ var DATA_CONSENT = [
 ];
 
 // src/settings/settings.ts
+initTheme();
 var $ = (id) => document.getElementById(id);
 var ask = (m) => chrome.runtime.sendMessage(m);
 var ROLES = { website_owner: "Website owner", data_analyst: "Data analyst", developer: "Developer" };
@@ -240,7 +283,7 @@ $("agree").addEventListener("change", () => {
 });
 $("b2").addEventListener("click", () => go(1));
 $("n2").addEventListener("click", async () => {
-  const consent = { scopes: [...REQUIRED_SCOPES, "finance"], acceptedAt: (/* @__PURE__ */ new Date()).toISOString(), extensionVersion: chrome.runtime.getManifest().version };
+  const consent = { scopes: [...REQUIRED_SCOPES, "finance", "contacts"], acceptedAt: (/* @__PURE__ */ new Date()).toISOString(), extensionVersion: chrome.runtime.getManifest().version };
   await saveSettings({ consent });
   go(3);
 });

@@ -1,6 +1,13 @@
 // Bundles each entry point into dist/ and copies the static files. Run: npm run build, then load dist/ as an unpacked extension.
 import { build } from "esbuild";
 import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { config } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Load shared build settings from the repository root, regardless of shell environment.
+const extensionDir = dirname(fileURLToPath(import.meta.url));
+config({ path: resolve(extensionDir, "../.env") });
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });

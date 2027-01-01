@@ -156,6 +156,10 @@ TESTS PASSED : 4/5 [80%]
 </tr>
 </table>
 
+### DEPRECATIONS
+
+demo-site[scheduled]
+
 🛈 <strong>TIP</strong> : To interact with a local setup guide , select the <strong>MARKDOWN</strong> attribute from the resources column
 
 ### RELEASE NOTES :

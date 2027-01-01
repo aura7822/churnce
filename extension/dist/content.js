@@ -333,6 +333,31 @@
     const txn = sanitiseTxn(d);
     if (txn) chrome.runtime.sendMessage({ kind: "txn", host: location.hostname, txn: { ...txn, session_ref: SID } }).catch(() => void 0);
   });
+  var EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$/;
+  function scanContacts() {
+    const found = /* @__PURE__ */ new Map();
+    const add = (v, src) => {
+      const e = (v ?? "").trim().toLowerCase();
+      if (EMAIL_RE.test(e)) found.set(e, src);
+    };
+    document.querySelectorAll("[data-churnce-email]").forEach((el) => add(el.dataset.churnceEmail || el.textContent, "data-attribute"));
+    add(document.querySelector('meta[name="churnce:customer-email"]')?.content, "meta");
+    document.querySelectorAll('script[type="application/ld+json"]').forEach((sc) => {
+      try {
+        const j = JSON.parse(sc.textContent ?? "null");
+        if (j && typeof j.email === "string") add(j.email.replace(/^mailto:/i, ""), "json-ld");
+      } catch {
+      }
+    });
+    document.querySelectorAll('[data-account] a[href^="mailto:"], [data-user] a[href^="mailto:"], header a[href^="mailto:"][data-customer]').forEach((a) => add(decodeURIComponent(a.getAttribute("href").slice(7).split("?")[0]), "mailto"));
+    found.forEach((src, email) => chrome.runtime.sendMessage({ kind: "contact", host: location.hostname, ref: SID, email, source: src }).catch(() => void 0));
+  }
+  scanContacts();
+  new MutationObserver(() => {
+    clearTimeout(scanTimer);
+    scanTimer = window.setTimeout(scanContacts, 1500);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  var scanTimer = 0;
   var abandoned = false;
   function maybeAbandon() {
     const wf = document.documentElement.dataset.churnceWorkflow;

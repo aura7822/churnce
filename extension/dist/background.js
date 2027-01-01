@@ -1,6 +1,6 @@
 // src/shared/config.ts
-var BUILD_KEY = true ? "chn_live_emlMvYxB219VwW0nOcPG3Jb1Z1gbp_Cm" : "";
-var BUILD_BACKEND = "" ? "" : "https://churnce.onrender.com";
+var BUILD_KEY = true ? "chn_live_eJ-VX9evSi_QgkQY_an-LFhJIAQX3nor" : "";
+var BUILD_BACKEND = "https://churnce.onrender.com" ? "https://churnce.onrender.com" : "https://churnce.onrender.com";
 var BUILD_DASH = "" ? "" : "https://churnce.vercel.app/";
 var DEFAULTS = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
 async function loadSettings() {
@@ -350,6 +350,19 @@ async function flushTxns() {
     txnFlushing = false;
   }
 }
+var seenContacts = /* @__PURE__ */ new Set();
+async function sendContact(host, ref, email, source) {
+  const s = await loadSettings();
+  if (!s.monitoring || !s.ingestKey || !monitoringAllowed(s.consent) || !s.consent?.scopes.includes("contacts") || await halted()) return;
+  const key = `${ref}|${email}`;
+  if (seenContacts.has(key) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return;
+  seenContacts.add(key);
+  try {
+    await fetch(`${s.backendUrl.replace(/\/$/, "")}/api/v1/contacts/ingest`, { method: "POST", headers: { "Content-Type": "application/json", "X-Churnce-Key": s.ingestKey }, body: JSON.stringify({ site_host: host.split(":")[0], session_ref: ref, email, source }) });
+  } catch {
+    seenContacts.delete(key);
+  }
+}
 var LINK = "link";
 var NO_LINK = { connected: false, killed: false, suspended: false, rtt_ms: null, last_beat: null, error: null };
 async function getLink() {
@@ -387,7 +400,7 @@ async function credentials(origin, role, name, owner) {
   if (!host) return { ok: false, error: "That is not a valid website address." };
   if (!name.trim() || !owner.trim()) return { ok: false, error: "Enter the website name and the owner name." };
   const r = await api(s, "/sites/credentials", { site_host: host, role, name: name.trim(), owner_name: owner.trim(), agreed: !!s.consent });
-  if (!r.ok) return { ok: false, error: r.status === 409 ? "This website already has a login for that role. Each role can be created only once per website." : r.error };
+  if (!r.ok) return { ok: false, error: r.status === 409 ? "This website already has a login for that role. Change the role to one that is not yet created." : r.error };
   const ids = (await chrome.storage.local.get("siteIds")).siteIds ?? {};
   ids[origin] = { website_id: r.data.website_id, name: r.data.name ?? name, owner_name: owner, role };
   await chrome.storage.local.set({ siteIds: ids });
@@ -459,6 +472,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.kind === "site:ping") {
     void ping(msg.origin).then(reply).catch(fail);
     return true;
+  }
+  if (msg.kind === "contact") {
+    const m = msg;
+    void sendContact(m.host, m.ref, m.email, m.source);
+    return false;
   }
   if (msg.kind === "txn") {
     const m = msg;

@@ -1,6 +1,6 @@
 // src/shared/config.ts
-var BUILD_KEY = true ? "chn_live_emlMvYxB219VwW0nOcPG3Jb1Z1gbp_Cm" : "";
-var BUILD_BACKEND = "" ? "" : "https://churnce.onrender.com";
+var BUILD_KEY = true ? "chn_live_eJ-VX9evSi_QgkQY_an-LFhJIAQX3nor" : "";
+var BUILD_BACKEND = "https://churnce.onrender.com" ? "https://churnce.onrender.com" : "https://churnce.onrender.com";
 var BUILD_DASH = "" ? "" : "https://churnce.vercel.app/";
 var DEFAULTS = { backendUrl: BUILD_BACKEND, ingestKey: BUILD_KEY, origins: [], monitoring: false, consent: null, dashboardUrl: BUILD_DASH };
 async function loadSettings() {
@@ -53,6 +53,47 @@ function paintLink(l, ids) {
   if (dt) dt.textContent = d.detail;
 }
 
+// src/shared/theme.ts
+var KEY = "churnce.ext.theme";
+var read = () => {
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === "light" || v === "dark") return v;
+  } catch {
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+var apply = (m) => {
+  document.documentElement.dataset.theme = m;
+  document.documentElement.style.colorScheme = m;
+};
+function initTheme() {
+  apply(read());
+  const host = document.querySelector(".topbar .row") ?? document.querySelector(".topbar");
+  if (!host || host.querySelector("#themeBtn")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "themeBtn";
+  b.className = "secondary icon";
+  b.setAttribute("aria-label", "Switch colour mode");
+  const paint = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    b.innerHTML = dark ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  };
+  b.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    apply(next);
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+    }
+    paint();
+  });
+  host.appendChild(b);
+  paint();
+}
+
 // src/shared/sitetype.ts
 var SITE_TYPES = {
   commercial: "Commercial / e-commerce",
@@ -71,6 +112,7 @@ var SITE_TYPES = {
 };
 
 // src/popup/popup.ts
+initTheme();
 var $ = (id) => document.getElementById(id);
 var tick;
 async function detected() {
