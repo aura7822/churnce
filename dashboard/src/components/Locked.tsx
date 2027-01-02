@@ -1,14 +1,13 @@
 import { IconLock, IconSpark, IconWarn } from "./icons";
 
-/** A Pro feature the current plan does not include. It never shows data; it sends the person to the plans. */
+/** A Pro feature the current plan does not include. It never shows data; it points to the free trial and the plans in a friendly way. */
 export function Locked({ feature, plan }: { feature: string; plan: "Ruby" | "Gold" }) {
   return (
-    <div className="forbidden" role="status">
-      <div className="forbidden-orb" aria-hidden="true"><IconLock /></div>
-      <div className="eyebrow">{plan} plan</div>
-      <h1>{feature}</h1>
-      <p className="forbidden-lede"><b>{feature}</b> is part of the <b>{plan}</b> plan. Your current plan does not include it.</p>
-      <div className="row" style={{ justifyContent: "center", gap: 10 }}><a className="btn clay" href="#/pro"><IconSpark /> See plans or start the free trial</a><a className="btn ghost" href="#/overview">Back to overview</a></div>
+    <div className="forbidden oops" role="status">
+      <div className="oops-lock" aria-hidden="true"><IconLock /></div>
+      <h1>Oops! You may want to upgrade</h1>
+      <p className="forbidden-lede"><b>{feature}</b> comes with the <b>{plan}</b> plan. Start the free trial or pick a plan and it opens right up.</p>
+      <div className="row" style={{ justifyContent: "center", gap: 10, flexWrap: "wrap" }}><a className="btn clay" href="#/pro"><IconSpark /> Start free trial or see plans</a><a className="btn ghost" href="#/overview">Maybe later</a></div>
     </div>
   );
 }

@@ -1,41 +1,49 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useSystem } from "../hooks/useSystem";
 import { useToast } from "../hooks/useToast";
 import { api } from "../services/api";
 import { Button, Modal } from "./ui";
-import { IconPower, IconPlay, IconWarn, IconStop } from "./icons";
-import { ago } from "../services/format";
+import { IconPower, IconPlay, IconStop } from "./icons";
 
-/** Dims the dashboard while the signed-in person's own pause is on (or the legacy global switch). Only that person is affected. */
+/** While the person's own pause (or the legacy global switch) is on, every part of the dashboard is greyed and frozen except the power button.
+ *  There is no blocking pop-up: pressing anywhere on the frozen screen shows an arrow that points at the switch, which is the only way back. */
 export function HaltVeil() {
-  const { killed, since, by, lighting, refresh, mine, resume } = useSystem();
-  const { me, logout } = useAuth();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const own = mine.dashboard;
-  if (!killed && !own && !lighting) return null;
-  const admin = !!me && !me.scope && me.permissions.includes("*");
-  async function restore() {
-    setBusy(true);
-    try { if (own) await resume(); else await api.restoreSystem(); refresh(); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); }
-  }
-  const canRestore = own || admin;
+  const { killed, mine, lighting } = useSystem();
+  const frozen = killed || mine.dashboard;
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!frozen) { setPos(null); return; }
+    const inSwitch = (t: EventTarget | null) => t instanceof Element && !!t.closest(".power-btn, .halt-dialog, .modal-back");
+    const block = (e: Event) => {
+      if (inSwitch(e.target)) return;
+      if (e.type === "keydown") { const k = (e as KeyboardEvent).key; if (k !== "Enter" && k !== " ") return; }
+      e.preventDefault(); e.stopPropagation();
+      if (e.type === "click" || e.type === "keydown") {
+        const b = document.querySelector<HTMLElement>(".power-btn")?.getBoundingClientRect();
+        if (b) setPos({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
+        window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setPos(null), 3200);
+      }
+    };
+    const evs = ["click", "dblclick", "mousedown", "pointerdown", "touchstart", "keydown", "submit", "contextmenu"];
+    evs.forEach((n) => document.addEventListener(n, block, true));
+    return () => { evs.forEach((n) => document.removeEventListener(n, block, true)); window.clearTimeout(timer.current); };
+  }, [frozen]);
+
+  if (!frozen && !lighting) return null;
   return (
-    <div className={`halt-veil ${lighting ? "lighting" : ""}`} role="alertdialog" aria-live="assertive" aria-label="Dashboard paused">
-      <div className="halt-card">
-        <IconWarn />
-        <div className="eyebrow">{lighting ? "Resuming" : own ? "Your dashboard is paused" : "Kill switch engaged"}</div>
-        <h2>{lighting ? "Resumed. Reloading…" : own ? "Dashboard activity is stopped for you" : "All activity is stopped"}</h2>
-        {!lighting && <p>{own
-          ? <>You paused your own dashboard{mine.since ? ` ${ago(mine.since)}` : ""}{mine.extension ? ", and the extension of your website is paused too" : ""}. Nobody else is affected. Press Resume to continue.</>
-          : <>Dashboard pages and data collection are paused{since ? ` since ${ago(since)}` : ""}{by ? ` by ${by}` : ""}.</>}</p>}
-        {!lighting && <div className="row" style={{ justifyContent: "center", gap: 10 }}>
-          {canRestore && <Button variant="brutal-go" icon={<IconPlay />} busy={busy} onClick={() => void restore()}>Resume</Button>}
-          <Button variant="ghost" onClick={logout}>Sign out</Button>
-        </div>}
-      </div>
-    </div>
+    <>
+      {frozen && <div className="freeze-sheet" aria-hidden="true" />}
+      {frozen && pos && (
+        <div className="freeze-hint" role="status" style={{ left: Math.max(12, Math.min(pos.x, window.innerWidth - 12)), top: pos.y + 26 }}>
+          <svg className="freeze-arrow" viewBox="0 0 48 64" aria-hidden="true"><path d="M24 62V10M8 26 24 8l16 18" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>Paused. Use this switch to resume.</span>
+        </div>
+      )}
+      {lighting && <div className="freeze-lighting" aria-hidden="true" />}
+    </>
   );
 }
 
@@ -44,20 +52,21 @@ type Scope = "dashboard" | "extension" | "both";
 /** One power icon, styled like the light/dark toggle. It opens a choice: stop this dashboard, this website's extension, or both. It only affects the signed-in person. */
 export function KillSwitchButton() {
   const { me } = useAuth();
-  const { mine, pause, resume } = useSystem();
+  const { mine, pause, resume, killed, refresh } = useSystem();
   const toast = useToast();
   const [ask, setAsk] = useState(false);
   const [scope, setScope] = useState<Scope>("dashboard");
   const [busy, setBusy] = useState(false);
   if (!me) return null;
   const canExt = mine.can_stop_extension;
-  const on = mine.dashboard || mine.extension;
+  const on = mine.dashboard || mine.extension || killed;
+  const admin = !me.scope && me.permissions.includes("*");
   async function engage() {
     setBusy(true);
     try { await pause(scope !== "extension", scope !== "dashboard"); setAsk(false); toast.ok(scope === "both" ? "Dashboard and extension paused" : scope === "dashboard" ? "Dashboard paused" : "Extension paused"); }
     catch (e) { toast.err((e as Error).message); } finally { setBusy(false); }
   }
-  async function back() { setBusy(true); try { await resume(); setAsk(false); toast.ok("Resumed"); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); } }
+  async function back() { setBusy(true); try { if (!mine.dashboard && !mine.extension && killed) { await api.restoreSystem(); refresh(); } else await resume(); setAsk(false); toast.ok("Resumed"); } catch (e) { toast.err((e as Error).message); } finally { setBusy(false); } }
   const opts: { id: Scope; title: string; text: string; off?: boolean }[] = [
     { id: "dashboard", title: "Dashboard only", text: "Stops your dashboard pages. Your extension keeps collecting." },
     { id: "extension", title: "Extension only", text: canExt ? `Stops data collection for ${mine.host}. Your dashboard stays open.` : "Choose a website first: an extension belongs to one website.", off: !canExt },
@@ -69,11 +78,11 @@ export function KillSwitchButton() {
         <IconPower />
       </button>
       {ask && <Modal title={on ? "Paused" : "What should stop?"} onClose={() => setAsk(false)}>
-        <div className="stack">
+        <div className="stack halt-dialog">
           {on ? (
             <>
-              <p>{mine.dashboard ? "Your dashboard is paused. " : ""}{mine.extension ? `The extension of ${mine.host} is paused. ` : ""}Only your own activity is affected.</p>
-              <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}><Button variant="ghost" onClick={() => setAsk(false)}>Close</Button><Button variant="brutal-go" icon={<IconPlay />} busy={busy} onClick={() => void back()}>Resume</Button></div>
+              <p>{killed && !mine.dashboard ? "An administrator paused the whole system. " : ""}{mine.dashboard ? "Your dashboard is paused. " : ""}{mine.extension ? `The extension of ${mine.host} is paused. ` : ""}Only your own activity is affected.</p>
+              <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}><Button variant="ghost" onClick={() => setAsk(false)}>Close</Button>{(mine.dashboard || mine.extension || admin) ? <Button variant="brutal-go" icon={<IconPlay />} busy={busy} onClick={() => void back()}>Resume</Button> : null}</div>
             </>
           ) : (
             <>

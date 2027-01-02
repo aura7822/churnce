@@ -67,7 +67,7 @@ function eatClock() {
     date: f({ weekday: "short", day: "numeric", month: "short" }),
     time: f({ hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
     iso: d.toISOString(),
-    greeting: hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : hour < 21 ? "Good evening" : "Good evening",
+    greeting: hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening",
   };
 }
 

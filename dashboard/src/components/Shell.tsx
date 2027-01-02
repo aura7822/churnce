@@ -125,9 +125,7 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
   const { killed, mine } = useSystem();
   const sub = useSubPath();
   const [more, setMore] = useState(false);
-  const [showTop, setShowTop] = useState(false);
   useEffect(() => setMore(false), [route]);
-  useEffect(() => { const f = () => setShowTop(window.scrollY > 480); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   const primary = nav.slice(0, 4), rest = nav.slice(4);
   const current = route === "docs" ? { label: "Documentation" } : route === "support" ? { label: "Support center" } : nav.find((n) => n.id === route);
   const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
@@ -167,13 +165,12 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
           <KillSwitchButton />
           <ThemeButton />
           <a href="#/docs" className="docs-btn" aria-current={route === "docs" ? "page" : undefined}><IconDocs /><span>View documentation</span></a>
-          <DocsNudge route={route} always={scoped} />
+          {route === "overview" && <DocsNudge route={route} always={scoped} />}
         </div>
         <TopProgress />
         <main id="content">{children}</main>
-        <div className="to-top-row"><button type="button" className="to-top" onClick={toTop} aria-label="Back to top"><IconArrowUp /><span>Back to top</span></button></div>
       </div>
-      {showTop && <button type="button" className="to-top-float" onClick={toTop} aria-label="Back to top"><IconArrowUp /></button>}
+      <button type="button" className="to-top-float" onClick={toTop} aria-label="Back to top" title="Back to top"><IconArrowUp /></button>
 
       <HaltVeil />
       <CookieNotice />

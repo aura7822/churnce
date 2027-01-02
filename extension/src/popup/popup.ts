@@ -17,33 +17,22 @@ async function render(): Promise<void> {
   const { status, queue } = await chrome.storage.local.get(["status", "queue"]);
   const link = await readLink();
   paintLink(link, { led: "led", text: "linkText" });
-  paintLink(link, { led: "led2", text: "conText", rtt: "rtt", detail: "beatLine" });
 
   $("noSite").hidden = !!d; $("siteBlock").hidden = !d;
   if (d) {
-    const auto = d.auto ?? d.type;
     $("host").textContent = d.host;
-    $("siteTitle").textContent = d.title;
-    $("detected").replaceChildren(Object.assign(document.createElement("span"), { className: "big", textContent: SITE_TYPES[d.type] }));
-    $("conf").textContent = d.auto && d.auto !== d.type ? "chosen by you" : d.confidence ? `${Math.round(d.confidence * 100)}% sure` : "low confidence";
-    $("why").textContent = d.auto && d.auto !== d.type ? `You changed this. Churnce first detected: ${SITE_TYPES[auto]}.` : d.reasons.length ? `Because it ${d.reasons.join("; ")}.` : "";
+    // The website type is shown only in this drop-down; the page is never a grid of categories.
     const sel = $<HTMLSelectElement>("typeSel");
     if (!sel.options.length) for (const [k, v] of Object.entries(SITE_TYPES)) sel.add(new Option(v, k));
     sel.value = d.type;
-    $("typeGrid").replaceChildren(...(Object.keys(SITE_TYPES) as SiteType[]).map((k) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = `type-chip ${k === d.type ? "on" : ""} ${k === auto ? "auto" : ""}`; b.textContent = SITE_TYPES[k]; b.setAttribute("aria-pressed", String(k === d.type));
-      b.onclick = () => void setType(k);
-      return b;
-    }));
   }
   const consented = monitoringAllowed(s.consent), ready = !!s.ingestKey && s.origins.length > 0 && consented;
   $("monText").textContent = s.monitoring ? "Monitoring on" : "Monitoring off";
   $<HTMLButtonElement>("toggle").textContent = s.monitoring ? "Turn off" : "Turn on";
   $<HTMLButtonElement>("toggle").disabled = !ready && !s.monitoring;
-  $("sites").textContent = !s.origins.length ? "No website connected yet. Press Configure to set one up." : consented ? `${s.origins.map((o) => hostOf(o) ?? o).join(", ")} connected.` : "Accept the terms in setup to start monitoring.";
-  $("status").textContent = status ? `${status.message} (${new Date(status.at).toLocaleTimeString()})` : "Nothing sent yet.";
-  $("queue").textContent = `${(queue as unknown[] | undefined)?.length ?? 0} event(s) waiting to send`;
+  $("sites").textContent = !s.origins.length ? "" : consented ? s.origins.map((o) => hostOf(o) ?? o).join(", ") : "Finish setup to start monitoring.";
+  $("status").textContent = status ? `${status.message} · ${new Date(status.at).toLocaleTimeString()}` : "";
+  $("queue").textContent = ((queue as unknown[] | undefined)?.length ? `${(queue as unknown[]).length} waiting to send` : "");
   document.body.classList.remove("loading");
 }
 
@@ -70,10 +59,10 @@ $("toggle").addEventListener("click", async () => {
 });
 $("ping").addEventListener("click", async () => {
   const out = $("pingOut"), btn = $<HTMLButtonElement>("ping");
-  btn.disabled = true; out.textContent = "Pinging the dashboard…";
+  btn.disabled = true; out.textContent = "…";
   const d = await detected();
   const r = (await chrome.runtime.sendMessage({ kind: "site:ping", origin: d?.origin })) as { ok: boolean; rtt_ms?: number; error?: string };
-  out.textContent = r.ok ? `Pong in ${r.rtt_ms} ms` : r.error ?? "No answer";
+  out.textContent = r.ok ? `${r.rtt_ms} ms` : r.error ?? "No answer";
   btn.disabled = false;
   await render();
 });

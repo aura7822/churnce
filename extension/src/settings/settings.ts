@@ -9,7 +9,6 @@ import { DATA_CONSENT, TERMS, TERMS_VERSION, type Clause } from "../shared/terms
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ask = <R = Record<string, unknown>>(m: Record<string, unknown>) => chrome.runtime.sendMessage(m) as Promise<R & { ok: boolean; error?: string }>;
 const ROLES: Record<string, string> = { website_owner: "Website owner", data_analyst: "Data analyst", developer: "Developer" };
-const TITLES = ["Your website", "Terms of service", "Authorise this website", "Your login details", "Welcome"];
 let step = 1, maxStep = 1, registered: string[] = [], origin = "";
 let creds: { id: string; pw: string; role: string; name: string } | null = null;
 
@@ -22,16 +21,14 @@ function go(n: number): void {
     li.tabIndex = k < n && n < 5 ? 0 : -1; // finished steps can be revisited; nothing goes back once the credentials have been issued
     li.onclick = () => { if (k < n && n < 4) go(k); };
   });
-  const pct = Math.round(((n - 1) / 4) * 100) + (n === 5 ? 0 : 0);
-  $("pct").textContent = `${n === 5 ? 100 : pct}%`;
-  $("stepTitle").textContent = `Step ${n} of 5 · ${TITLES[n - 1]}`;
+  const pct = Math.round(((n - 1) / 4) * 100);
   const bar = $("bar"); bar.setAttribute("aria-valuenow", String(n === 5 ? 100 : pct)); (bar.firstElementChild as HTMLElement).style.width = `${n === 5 ? 100 : pct}%`;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function clauses(into: HTMLElement, list: Clause[]): void {
   into.replaceChildren(...list.flatMap((c) => { const h = document.createElement("h3"), p = document.createElement("p"); h.textContent = c.h; p.textContent = c.p; return [h, p]; }),
-    Object.assign(document.createElement("p"), { className: "note", textContent: `Version ${TERMS_VERSION}` }));
+    Object.assign(document.createElement("p"), { className: "meta", textContent: `v${TERMS_VERSION}` }));
 }
 
 async function renderLink(): Promise<void> {
@@ -41,13 +38,13 @@ async function renderLink(): Promise<void> {
   $("origins").replaceChildren(...s.origins.map((o) => {
     const li = document.createElement("li");
     const t = document.createElement("span"); t.className = "mono"; t.textContent = hostOf(o) ?? o;
-    const b = document.createElement("button"); b.className = "secondary"; b.type = "button"; b.textContent = "Remove";
+    const b = document.createElement("button"); b.className = "ghost"; b.type = "button"; b.textContent = "Remove";
     b.onclick = async () => { await ask({ kind: "revoke", origin: o }); await renderLink(); };
     li.append(t, b); return li;
   }));
   const tog = $<HTMLInputElement>("monitorToggle"); tog.checked = s.monitoring; tog.disabled = !s.consent;
   const { status } = await chrome.storage.local.get("status");
-  $("statusLine").textContent = status ? `${status.message} (${new Date(status.at).toLocaleTimeString()})` : "Nothing sent yet.";
+  $("statusLine").textContent = status ? `${status.message} · ${new Date(status.at).toLocaleTimeString()}` : "";
   document.body.classList.remove("loading");
 }
 
@@ -61,8 +58,6 @@ async function init(): Promise<void> {
   $<HTMLInputElement>("origin").value = origin;
   sel.value = (q.get("type") as SiteType) || det?.type || "other";
   $<HTMLInputElement>("siteName").value = (q.get("title") ?? det?.title ?? "").slice(0, 80);
-  $("typeHint").textContent = det && det.type === sel.value ? "Churnce detected this type from the page. Change it if it is wrong." : "Pick the type that best describes the website.";
-  $<HTMLInputElement>("backend").value = s.backendUrl; $<HTMLInputElement>("key").value = s.ingestKey ? "chn-embedded-key" : "";
   $<HTMLInputElement>("dashUrl").value = s.dashboardUrl;
   const roleSel = $<HTMLSelectElement>("role"); for (const [k, v] of Object.entries(ROLES)) roleSel.add(new Option(v, k));
   clauses($("docT"), TERMS); clauses($("docD"), DATA_CONSENT);
@@ -75,7 +70,7 @@ $("n1").addEventListener("click", async () => {
   const m = $("m1"), btn = $<HTMLButtonElement>("n1");
   const o = normalizeOrigin($<HTMLInputElement>("origin").value);
   if (!o) { m.textContent = "Enter a valid website address, for example https://shop.example.com."; return; }
-  origin = o; btn.disabled = true; m.textContent = "Connecting to the dashboard…";
+  origin = o; btn.disabled = true; m.textContent = "Connecting…";
   const s = await loadSettings();
   const granted = await chrome.permissions.request({ origins: [`${s.backendUrl.replace(/\/$/, "")}/*`] }); // lets the extension reach the dashboard service
   if (!granted) { m.textContent = "Access to the dashboard service was declined, so the extension cannot connect."; btn.disabled = false; return; }
@@ -87,7 +82,7 @@ $("n1").addEventListener("click", async () => {
   [...roleSel.options].forEach((op) => { const taken = registered.includes(op.value); op.disabled = taken; op.textContent = `${ROLES[op.value]}${taken ? " (already created)" : ""}`; });
   const free = [...roleSel.options].find((op) => !op.disabled);
   if (free) roleSel.value = free.value;
-  $("roleNote").textContent = free ? "A website can create each role only once." : "Every role already exists for this website. Sign in with an existing website ID, or ask an administrator.";
+  $("roleNote").textContent = free ? "" : "Every role already exists for this website. Sign in with an existing website ID, or ask an administrator.";
   $<HTMLButtonElement>("n3").disabled = !free;
   go(2);
 });

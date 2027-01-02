@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../services/api";
 import type { AnalystSummary, AnalystTurn } from "../../types";
 import { Badge, Button, Empty, Skeleton } from "../../components/ui";
-import { IconCaretDown, IconSend, IconSparkle } from "../../components/icons";
+import { IconSend, IconSparkle } from "../../components/icons";
 
 const PRIORITY = { high: "red", medium: "amber", low: "blue" } as const;
 const SUGGESTIONS = ["How is my cash position?", "Will I run out of cash in 30 days?", "Explain my liquidity coverage ratio", "Which invoices should I chase first?"];
@@ -25,12 +25,16 @@ export function CentsMascot({ className = "cents-mascot" }: { className?: string
 /** Cents AI: the virtual business analyst. Summarises the liquidity metrics (Gemini when a key is configured, rules otherwise) and answers questions. */
 /** Compact launcher: sits above the top-right actions. Only a click opens the full-width window. */
 export function CentsChip({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  // A bare mascot icon (no background) with a chat-style bubble that greets for a few seconds, and again on hover or focus.
+  const [hint, setHint] = useState(true);
+  useEffect(() => { const t = window.setTimeout(() => setHint(false), 7000); return () => window.clearTimeout(t); }, []);
   return (
-    <button type="button" className="cents-chip" aria-expanded={open} aria-controls="cents-panel" onClick={onToggle}>
-      <CentsMascot className="cents-mascot-sm" />
-      <span className="cents-chip-say"><b>Talk to Cents AI now</b></span>
-      <IconCaretDown className={open ? "flip" : ""} />
-    </button>
+    <span className="cents-launch" onMouseEnter={() => setHint(true)} onMouseLeave={() => setHint(false)}>
+      {!open && hint && <span className="cents-bubble" role="status"><b>Talk to Cents AI now</b><i aria-hidden="true" /></span>}
+      <button type="button" className={`cents-icon ${open ? "open" : ""}`} aria-expanded={open} aria-controls="cents-panel" aria-label="Talk to Cents AI" onFocus={() => setHint(true)} onBlur={() => setHint(false)} onClick={() => { setHint(false); onToggle(); }}>
+        <CentsMascot className="cents-mascot-lg" />
+      </button>
+    </span>
   );
 }
 

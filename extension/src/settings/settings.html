@@ -1,66 +1,65 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce® setup</title><link rel="stylesheet" href="ui.css"></head>
+<html lang="en" data-theme="lofi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Churnce® setup</title><link rel="stylesheet" href="ui.css"><script src="theme-init.js"></script></head>
 <body class="loading"><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol><symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M17 6l3 3M14 9l2 2"/></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol><symbol id="i-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol></defs></svg>
 <div class="load-bar" aria-hidden="true"><i></i></div>
-<main class="shell"><header class="topbar"><div class="brand"><span class="logo"><img src="favicon.svg" alt="" /></span><div><h1>Churnce®</h1><p class="note">Guided setup</p></div></div>
-<div class="row" style="gap:8px"><span class="linkchip" id="linkChip"><i class="led" id="led"></i><span id="linkText">Checking…</span></span><button type="button" class="accent" id="loginBtn"><svg><use href="#i-user"/></svg>Login</button></div></header>
-<section class="card" aria-label="Progress">
-  <div class="row"><b id="stepTitle">Step 1 of 5</b><span class="chip" id="pct">0%</span></div>
+<main class="shell setup"><header class="topbar"><div class="brand"><span class="logo"><img src="favicon.svg" alt="" /></span><h1>Churnce®</h1></div>
+<div class="tools"><span class="linkchip" id="linkChip"><i class="led" id="led"></i><span id="linkText">Checking…</span></span><button type="button" class="ghost" id="loginBtn"><svg><use href="#i-user"/></svg>Login</button></div></header>
+<nav class="card stepper-card" aria-label="Setup progress">
+  <ol class="flow" id="flow"><li data-s="1"><b>1</b><span>Website</span></li><li data-s="2"><b>2</b><span>Terms</span></li><li data-s="3"><b>3</b><span>Authorise</span></li><li data-s="4"><b>4</b><span>Login</span></li><li data-s="5"><b>5</b><span>Done</span></li></ol>
   <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i></i></div>
-  <ol class="flow" id="flow" aria-label="Setup steps"><li data-s="1">1 · Website</li><li data-s="2">2 · Terms</li><li data-s="3">3 · Authorise</li><li data-s="4">4 · Credentials</li><li data-s="5">5 · Welcome</li></ol>
-</section>
+</nav>
 
 <section class="card step" id="s1" data-s="1">
-  <div class="head"><span class="ico"><svg><use href="#i-globe"/></svg></span><h2>Your website</h2><span class="step-no">STEP 1</span></div>
-  <label>Website address<input id="origin" required placeholder="https://shop.example.com"></label>
-  <label>Website type<select id="siteType"></select></label>
-  <p class="note" id="typeHint"></p>
-  <details class="conn"><summary>Connection details (filled in for you)</summary>
-    <div class="cols-2"><label>Dashboard service<input id="backend" readonly></label><label>Connection key<input id="key" type="password" readonly></label></div>
-    <p class="note">These come with the extension, so nothing needs to be typed. The key can only submit events.</p></details>
-  <div class="row"><span class="note" id="m1" role="status"></span><button type="button" id="n1">Continue<svg><use href="#i-arrow"/></svg></button></div>
+  <div class="head"><span class="ico"><svg><use href="#i-globe"/></svg></span><h2>Your website</h2></div>
+  <div class="form">
+    <label class="span2">Website address<input id="origin" required placeholder="https://shop.example.com"></label>
+    <label class="span2">Website type<select id="siteType"></select></label>
+  </div>
+  <p class="msg" id="m1" role="status"></p>
+  <div class="actions"><span></span><button type="button" class="primary" id="n1">Continue<svg><use href="#i-arrow"/></svg></button></div>
 </section>
 
 <section class="card step" id="s2" data-s="2" hidden>
-  <div class="head"><span class="ico"><svg><use href="#i-shield"/></svg></span><h2>Terms of service</h2><span class="step-no">STEP 2</span></div>
-  <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" id="tabT" class="tab on">Terms of service</button><button type="button" role="tab" aria-selected="false" id="tabD" class="tab">Data collection consent</button></div>
+  <div class="head"><span class="ico"><svg><use href="#i-shield"/></svg></span><h2>Terms and consent</h2></div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" id="tabT" class="tab on">Terms of service</button><button type="button" role="tab" aria-selected="false" id="tabD" class="tab">Data collection</button></div>
   <div class="doc" id="docT" role="tabpanel" tabindex="0"></div>
   <div class="doc" id="docD" role="tabpanel" tabindex="0" hidden></div>
-  <label class="check"><input id="agree" type="checkbox"> I have read and agree to the Terms of Service and the Data Collection Consent, and I own this website or am authorised to monitor it.</label>
-  <div class="row"><button type="button" class="secondary" id="b2">Back</button><button type="button" id="n2" disabled>Agree and continue<svg><use href="#i-arrow"/></svg></button></div>
+  <label class="check"><input id="agree" type="checkbox"><span>I agree to the Terms of Service and the Data Collection Consent, and I own this website or am authorised to monitor it.</span></label>
+  <div class="actions"><button type="button" class="ghost" id="b2">Back</button><button type="button" class="primary" id="n2" disabled>Agree and continue<svg><use href="#i-arrow"/></svg></button></div>
 </section>
 
 <section class="card step" id="s3" data-s="3" hidden>
-  <div class="head"><span class="ico"><svg><use href="#i-key"/></svg></span><h2>Authorise this website</h2><span class="step-no">STEP 3</span></div>
-  <label>Dashboard link<input id="dashUrl" type="url" required></label>
-  <p class="note">Paste your Churnce dashboard link here. It is filled in for you and you can edit it.</p>
-  <div class="cols-2"><label>Website name<input id="siteName" maxlength="120" autocomplete="off" placeholder="Acme Shop"></label><label>Owner name<input id="ownerName" maxlength="120" autocomplete="off" placeholder="Jane Wanjiku"></label></div>
-  <label>Your role<select id="role"></select></label>
-  <p class="note" id="roleNote">A website can create each role only once.</p>
+  <div class="head"><span class="ico"><svg><use href="#i-key"/></svg></span><h2>Authorise and create login</h2></div>
+  <div class="form">
+    <label class="span2">Dashboard link<input id="dashUrl" type="url" required></label>
+    <label>Website name<input id="siteName" maxlength="120" autocomplete="off" placeholder="Acme Shop"></label>
+    <label>Owner name<input id="ownerName" maxlength="120" autocomplete="off" placeholder="Jane Wanjiku"></label>
+    <label class="span2">Role<select id="role"></select></label>
+  </div>
+  <p class="msg" id="roleNote"></p>
   <div class="progress" id="prog" hidden aria-live="polite"><ol class="steps" id="progSteps"></ol></div>
-  <div class="row"><button type="button" class="secondary" id="b3">Back</button><button type="button" id="n3"><svg><use href="#i-spark"/></svg>Authorise and create login</button></div>
-  <p class="note" id="m3" role="status"></p>
+  <p class="msg" id="m3" role="status"></p>
+  <div class="actions"><button type="button" class="ghost" id="b3">Back</button><button type="button" class="primary" id="n3"><svg><use href="#i-spark"/></svg>Authorise</button></div>
 </section>
 
 <section class="card step" id="s4" data-s="4" hidden>
-  <div class="head"><span class="ico"><svg><use href="#i-lock"/></svg></span><h2>Your login details</h2><span class="step-no">STEP 4</span></div>
+  <div class="head"><span class="ico"><svg><use href="#i-lock"/></svg></span><h2>Your login</h2></div>
   <div class="creds">
-    <label>Website ID</label><div class="copyrow"><input id="cId" readonly><button type="button" class="icon" data-copy="cId" aria-label="Copy website ID"><svg><use href="#i-copy"/></svg></button></div>
-    <label>Password</label><div class="copyrow"><input id="cPw" readonly><button type="button" class="icon" data-copy="cPw" aria-label="Copy password"><svg><use href="#i-copy"/></svg></button></div>
-    <p class="note">Role: <b id="cRole"></b></p>
+    <label>Website ID<div class="copyrow"><input id="cId" readonly><button type="button" class="icon ghost" data-copy="cId" aria-label="Copy website ID"><svg><use href="#i-copy"/></svg></button></div></label>
+    <label>Password<div class="copyrow"><input id="cPw" readonly><button type="button" class="icon ghost" data-copy="cPw" aria-label="Copy password"><svg><use href="#i-copy"/></svg></button></div></label>
+    <p class="meta">Role · <b id="cRole"></b></p>
   </div>
-  <div class="notice"><svg><use href="#i-lock"/></svg><p><b>Store these securely now.</b> Use a password manager. The password is shown only this once, only a hash is kept, and it cannot be recovered. Do not share it or send it in chat or email.</p></div>
-  <label class="check"><input id="stored" type="checkbox"> I have copied and safely stored my website ID and password.</label>
-  <div class="row"><button type="button" class="secondary" id="copyBoth"><svg><use href="#i-copy"/></svg>Copy both</button><button type="button" id="n4" disabled>Continue<svg><use href="#i-arrow"/></svg></button></div>
+  <div class="notice"><svg><use href="#i-lock"/></svg><p><b>Save these now.</b> The password is shown once and cannot be recovered.</p></div>
+  <label class="check"><input id="stored" type="checkbox"><span>I have stored my website ID and password safely.</span></label>
+  <div class="actions"><button type="button" class="ghost" id="copyBoth"><svg><use href="#i-copy"/></svg>Copy both</button><button type="button" class="primary" id="n4" disabled>Continue<svg><use href="#i-arrow"/></svg></button></div>
 </section>
 
 <section class="card step" id="s5" data-s="5" hidden>
-  <div class="head"><span class="ico"><svg><use href="#i-check"/></svg></span><h2 id="welcome">Welcome</h2><span class="step-no">DONE</span></div>
-  <p>Your website is connected and the extension is talking to the dashboard. Sign in with your website ID and password to open your workspace.</p>
+  <div class="head"><span class="ico"><svg><use href="#i-check"/></svg></span><h2 id="welcome">Welcome</h2></div>
   <div class="row"><span><i class="led" id="led3"></i><b id="w3Text">Checking…</b></span><span class="chip" id="w3Rtt">– ms</span></div>
-  <div class="row"><button type="button" id="openDash" class="accent"><svg><use href="#i-user"/></svg>Open Churnce login</button><button type="button" class="secondary" id="pingW"><svg><use href="#i-bolt"/></svg>Send ping</button></div>
+  <div class="actions"><button type="button" class="ghost" id="pingW"><svg><use href="#i-bolt"/></svg>Ping</button><button type="button" id="openDash" class="primary"><svg><use href="#i-user"/></svg>Open dashboard login</button></div>
 </section>
 
 <section class="card" aria-label="Connected websites"><div class="head"><span class="ico"><svg><use href="#i-globe"/></svg></span><h2>Connected websites</h2></div><ul class="origins" id="origins"></ul>
-<label class="check"><input id="monitorToggle" type="checkbox"> Real-time monitoring on</label><p class="note" id="statusLine"></p></section>
+<label class="check"><input id="monitorToggle" type="checkbox"><span>Real-time monitoring</span></label><p class="meta" id="statusLine"></p></section>
 </main><script type="module" src="settings.js"></script></body></html>
