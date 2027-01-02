@@ -9,8 +9,10 @@ import { IconPower, IconPlay, IconStop } from "./icons";
 /** While the person's own pause (or the legacy global switch) is on, every part of the dashboard is greyed and frozen except the power button.
  *  There is no blocking pop-up: pressing anywhere on the frozen screen shows an arrow that points at the switch, which is the only way back. */
 export function HaltVeil() {
+  const { me } = useAuth();
   const { killed, mine, lighting } = useSystem();
-  const frozen = killed || mine.dashboard;
+  const isAdmin = !!me && !me.scope && me.permissions.includes("*");
+  const frozen = (killed && !isAdmin) || mine.dashboard;
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const timer = useRef<number | undefined>(undefined);
 

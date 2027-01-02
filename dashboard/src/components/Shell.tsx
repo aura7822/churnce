@@ -130,7 +130,8 @@ export function Shell({ route, nav, children }: { route: string; nav: NavDef[]; 
   const current = route === "docs" ? { label: "Documentation" } : route === "support" ? { label: "Support center" } : nav.find((n) => n.id === route);
   const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
   const scoped = !!me?.scope;
-  const halted = killed || mine.dashboard;
+  const isAdmin = !!me && !me.scope && me.permissions.includes("*");
+  const halted = (killed && !isAdmin) || mine.dashboard;
 
   return (
     <div className={`app ${halted ? "halted" : ""}`}>
