@@ -30,11 +30,16 @@ const SCENARIO_ICON: Record<string, JSX.Element> = {
 };
 
 function Scenarios() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
-  const sc = useResource(api.scenarios);
+  const canViewScenarios = !me?.scope && can("demo:simulate");
+  const sc = useResource(
+    () => canViewScenarios ? api.scenarios() : Promise.resolve({ scenarios: [], enabled: false }),
+    [],
+    [canViewScenarios],
+  );
   const [busy, setBusy] = useState<string | null>(null);
-  if (!can("demo:simulate") || !sc.data?.enabled) return null;
+  if (!canViewScenarios || !sc.data?.enabled) return null;
 
   async function run(id: string) {
     setBusy(id);

@@ -45,4 +45,4 @@ pnpm install
 pnpm approve-builds
 pnpm run dev
 ```
-<p align ="center"> Provided to you by CHURNCE® all rights reserved © 2026</p>
+<p align ="center"> Provided to you by CHURNCE® all rights reserved © 2027</p>

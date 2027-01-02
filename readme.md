@@ -17,7 +17,7 @@
 
 </div>
 <p align="center">
-<img src="https://github.com/aura7822/churnce/blob/master/docs/churnce.png" width="1070" height="200">
+<img src="https://github.com/aura7822/churnce/blob/master/churnce.png" width="1070" height="200">
 </p>
 <table align="center">
 <tr>
